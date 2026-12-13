@@ -1,0 +1,1564 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PRUNE — Menos ruído de terminal. 100% dos diagnósticos.</title>
+  <meta name="description" content="Reduza o desperdício de tokens em agentes de programação sem perder diagnósticos, códigos de saída ou logs originais. Zero dependências externas.">
+  <meta name="theme-color" content="#0a0f12">
+  <meta property="og:title" content="PRUNE — Menos ruído de terminal. 100% dos diagnósticos.">
+  <meta property="og:description" content="Skill de 304 tokens + PRUNE Engine com hooks automáticos para Codex CLI, Claude Code, Gemini CLI e OpenCode.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://bieuzl.github.io/prune/">
+  <style>
+    :root {
+      --bg: #0a0f12;
+      --surface: #10171c;
+      --surface-2: #141e24;
+      --surface-code: #0c1216;
+      --border: #1e2a32;
+      --border-strong: #2a3a45;
+      --ink: #e6edf3;
+      --ink-secondary: #8b9aa6;
+      --ink-muted: #647583;
+      --accent: #2ea078;
+      --accent-dark: #23654c;
+      --accent-soft: rgba(46, 160, 120, 0.12);
+      --accent-border: rgba(46, 160, 120, 0.34);
+      --danger: #e06c75;
+      --danger-soft: rgba(224, 108, 117, 0.12);
+      --warn: #d9a05b;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, "Cascadia Code", Menlo, Monaco, Consolas, monospace;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --max-w: 1080px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 420px at 50% -120px, rgba(46, 160, 120, 0.08), transparent 70%),
+        var(--bg);
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    code, pre, kbd {
+      font-family: var(--font-mono);
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(10, 15, 18, 0.88);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      min-height: 62px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      font-size: 0.95rem;
+      text-decoration: none;
+    }
+
+    .brand:hover {
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+
+    .nav a {
+      color: var(--ink-secondary);
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: color 0.15s ease;
+    }
+
+    .nav a:hover {
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #f4fbf8;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent);
+      color: #06130e;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-2);
+      border-color: var(--ink-muted);
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 48px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--ink-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .hero-eyebrow .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: clamp(2rem, 4.4vw, 3.15rem);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      max-width: 18ch;
+    }
+
+    .hero-sub {
+      margin: 0 0 28px;
+      color: var(--ink-secondary);
+      font-size: 1.06rem;
+      max-width: 64ch;
+    }
+
+    .hero-sub code {
+      font-size: 0.92em;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 42px;
+    }
+
+    .hero-meta {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      margin-left: 4px;
+    }
+
+    /* Stat cards */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: clamp(1.7rem, 3vw, 2.25rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .stat-title {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .stat-detail {
+      font-size: 0.82rem;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      line-height: 1.45;
+    }
+
+    /* Sections */
+    section.block {
+      padding: 64px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .section-desc {
+      margin: 8px 0 0;
+      color: var(--ink-secondary);
+      max-width: 68ch;
+      font-size: 0.96rem;
+    }
+
+    h3 {
+      margin: 0 0 12px;
+      font-size: 1.04rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    /* Tabs */
+    .tabs-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface-2);
+      border-color: var(--accent-border);
+      color: var(--ink);
+    }
+
+    .tab-panel[hidden] {
+      display: none;
+    }
+
+    /* Code blocks */
+    .code-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .code-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.82rem;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .copy-btn {
+      appearance: none;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      padding: 4px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .copy-btn.copied {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    pre {
+      margin: 0;
+      padding: 16px 18px;
+      background: var(--surface-code);
+      overflow-x: auto;
+      font-size: 0.84rem;
+      line-height: 1.58;
+      color: var(--ink);
+    }
+
+    .code-note {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.86rem;
+      color: var(--ink-secondary);
+      background: var(--surface);
+    }
+
+    .code-note code {
+      color: var(--ink);
+      font-size: 0.84em;
+    }
+
+    /* Before/After terminal */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .term-pane {
+      background: var(--surface-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .term-pane.after {
+      border-color: var(--accent-border);
+    }
+
+    .term-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .term-title {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .pill-muted {
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-secondary);
+    }
+
+    .pill-emerald {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+    }
+
+    .term-body {
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre;
+      flex: 1;
+      color: #c9d5df;
+    }
+
+    .t-dim { color: var(--ink-muted); }
+    .t-prune { color: var(--accent); font-weight: 600; }
+    .t-fail { color: var(--danger); }
+    .t-warn { color: var(--warn); }
+    .t-cmd { color: var(--ink); font-weight: 600; }
+
+    .inspect-box {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .inspect-box p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      max-width: 62ch;
+    }
+
+    .inspect-box code {
+      color: var(--ink);
+      background: var(--surface-code);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+    }
+
+    /* Formats grid */
+    .formats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .format-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .format-card h3 {
+      font-size: 0.95rem;
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .format-card .cmd-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .format-card p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .guarantees {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .guarantee {
+      background: var(--surface-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+    }
+
+    .guarantee strong {
+      display: block;
+      color: var(--ink);
+      margin-bottom: 4px;
+      font-size: 0.88rem;
+    }
+
+    /* Tables */
+    .table-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .table-card-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .table-card-head h3 {
+      margin: 0;
+      font-size: 0.96rem;
+    }
+
+    .table-card-head .source-link {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--ink-secondary);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      text-align: left;
+    }
+
+    thead th {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-secondary);
+      font-weight: 600;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      background: var(--surface);
+    }
+
+    tbody td {
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--ink);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tbody tr.row-total td {
+      background: rgba(46, 160, 120, 0.06);
+      font-weight: 600;
+      border-top: 1px solid var(--border-strong);
+    }
+
+    th.num, td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    .delta-good {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .delta-warn {
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    .cell-muted {
+      color: var(--ink-secondary);
+    }
+
+    .cell-code {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--ink-secondary);
+    }
+
+    .table-footnote {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-secondary);
+      background: var(--surface-code);
+      line-height: 1.5;
+    }
+
+    /* Footer */
+    footer {
+      padding: 44px 0 56px;
+      color: var(--ink-secondary);
+      font-size: 0.86rem;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      justify-content: flex-end;
+    }
+
+    .footer-links a {
+      color: var(--ink);
+      font-size: 0.86rem;
+      font-weight: 500;
+    }
+
+    .footer-note {
+      margin: 12px 0 0;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      line-height: 1.55;
+      max-width: 66ch;
+    }
+
+    .footer-note code {
+      color: var(--ink-secondary);
+      font-size: 0.86em;
+    }
+
+    @media (max-width: 900px) {
+      .stats-grid,
+      .compare-grid,
+      .formats-grid,
+      .guarantees,
+      .footer-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .footer-links {
+        justify-content: flex-start;
+      }
+
+      .nav a.hide-mobile {
+        display: none;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 0 16px;
+      }
+
+      .hero {
+        padding: 48px 0 36px;
+      }
+
+      section.block {
+        padding: 44px 0;
+      }
+
+      .header-inner {
+        gap: 10px;
+      }
+
+      .nav {
+        gap: 12px;
+      }
+
+      .brand-tag {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *, *::before, *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="PRUNE início">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>PRUNE</span>
+        <span class="brand-tag">engine-beta-2</span>
+      </a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a href="#instalacao">Instalação</a>
+        <a href="#formatos" class="hide-mobile">Formatos</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#hooks" class="hide-mobile">Hooks</a>
+        <a href="https://github.com/bieuzl/prune" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-primary btn-sm" href="https://github.com/bieuzl/prune/releases/latest" target="_blank" rel="noopener">Releases</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-eyebrow">
+          <span class="dot" aria-hidden="true"></span>
+          <span>Zero dependências externas · Python 3.10+ stdlib · Fail-closed</span>
+        </div>
+        <h1>Menos ruído de terminal. 100% dos diagnósticos.</h1>
+        <p class="hero-sub">
+          O PRUNE combina dois componentes independentes: a skill em arquivo único <code>SKILL.md</code> (304 tokens) e o <code>PRUNE Engine</code> com hooks automáticos para Codex CLI, Claude Code, Gemini CLI e OpenCode — compactando saídas repetitivas de testes, Git, builds e logs sem perder nenhuma falha, linha de diagnóstico ou código de saída.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#instalacao">Instalar agora</a>
+          <a class="btn btn-secondary" href="#benchmarks">Ver benchmarks</a>
+          <a class="btn btn-secondary" href="https://github.com/bieuzl/prune/blob/main/SKILL.md" target="_blank" rel="noopener">Ler SKILL.md (304 tokens)</a>
+          <span class="hero-meta">Skill v0.5.0-beta · Engine 1.0.0-beta.2</span>
+        </div>
+
+        <div class="stats-grid" aria-label="Principais medições verificadas">
+          <article class="stat-card">
+            <div class="stat-value num">−89,9%</div>
+            <div class="stat-title">Tokens em 7 cenários reais</div>
+            <div class="stat-detail num">28.806 → 2.911 tokens · 50/50 evidências preservadas · 100% exit code</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-value num">−83,9%</div>
+            <div class="stat-title">vs Caveman Engine em TAP 122 testes</div>
+            <div class="stat-detail num">1.003 vs 6.224 tokens (o200k_base) · 10/10 evidências mantidas byte a byte</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-value num">−47,1%</div>
+            <div class="stat-title">Na sessão ao vivo com hook (TAP 402 testes)</div>
+            <div class="stat-detail num">197.516,5 → 104.402,5 tokens totais · média −34,0% nos 2 cenários auto</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Before / After Terminal Preview -->
+    <section class="block" id="preview">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Antes e depois</div>
+            <h2>Compactação cirúrgica no que o agente realmente lê</h2>
+            <p class="section-desc">
+              Sequências repetitivas de testes aprovados ou centenas de arquivos listados viram uma linha de resumo. Blocos de falha, contadores, código de saída e o log integral em disco continuam intactos.
+            </p>
+          </div>
+          <div class="tabs-bar" role="tablist" aria-label="Exemplos de terminal">
+            <button class="tab-btn" type="button" role="tab" id="tab-preview-tap" aria-controls="panel-preview-tap" aria-selected="true" data-tab-group="preview">TAP · 122 testes</button>
+            <button class="tab-btn" type="button" role="tab" id="tab-preview-git" aria-controls="panel-preview-git" aria-selected="false" data-tab-group="preview">git status · 1.000 arquivos</button>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="panel-preview-tap" role="tabpanel" aria-labelledby="tab-preview-tap" data-panel-group="preview">
+          <div class="compare-grid">
+            <div class="term-pane">
+              <div class="term-bar">
+                <span class="term-title">Saída bruta · node --test --test-reporter=tap</span>
+                <span class="pill pill-muted num">6.224 tokens</span>
+              </div>
+              <div class="term-body"><span class="t-cmd">$ node --test --test-reporter=tap</span>
+TAP version 13
+ok 1 - pricing case 1
+  ---
+  duration_ms: 0.42
+  ...
+ok 2 - pricing case 2
+  ---
+  duration_ms: 0.38
+  ...
+<span class="t-dim">... (+58 blocos idênticos de ok 3..60) ...</span>
+<span class="t-fail">not ok 61 - calcula frete gratis acima do limite
+  ---
+  duration_ms: 1.84
+  failureType: 'testCodeFailure'
+  error: 'Expected 0, received 18'
+  code: 'ERR_ASSERTION'
+  ...</span>
+ok 62 - pricing case 62
+  ---
+  duration_ms: 0.39
+  ...
+<span class="t-dim">... (+60 blocos idênticos de ok 63..122) ...</span>
+1..122
+# tests 122 · # pass 121 · # fail 1</div>
+            </div>
+
+            <div class="term-pane after">
+              <div class="term-bar">
+                <span class="term-title">PRUNE Engine · --format auto --keep-failure-log</span>
+                <span class="pill pill-emerald num">1.003 tokens · 10/10 evidências</span>
+              </div>
+              <div class="term-body"><span class="t-cmd">$ node --test --test-reporter=tap</span>
+TAP version 13
+ok 1 - pricing case 1
+<span class="t-prune"># [prune] 58 passing tests omitted (2-59)</span>
+ok 60 - pricing case 60
+<span class="t-fail">not ok 61 - calcula frete gratis acima do limite
+  ---
+  duration_ms: 1.84
+  failureType: 'testCodeFailure'
+  error: 'Expected 0, received 18'
+  code: 'ERR_ASSERTION'
+  ...</span>
+ok 62 - pricing case 62
+<span class="t-prune"># [prune] 59 passing tests omitted (63-121)</span>
+ok 122 - pricing case 122
+1..122
+# tests 122
+# suites 0
+# pass 121
+# fail 1
+# duration_ms 84.12
+<span class="t-warn">[prune] Original failure log: /tmp/prune-7f3a9c.log</span></div>
+            </div>
+          </div>
+
+          <div class="inspect-box">
+            <p>
+              <strong>Inspeção sob demanda (69–96 tokens):</strong> se uma falha compactada exigir mais contexto, o log original privado (<code>0600</code>, limpo após 24h) pode ser consultado sem reler o arquivo inteiro:
+            </p>
+            <code>python3 -B plugins/prune-engine/prune.py --inspect /tmp/prune-7f3a9c.log --match "ERR_ASSERTION" --context 4</code>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="panel-preview-git" role="tabpanel" aria-labelledby="tab-preview-git" data-panel-group="preview" hidden>
+          <div class="compare-grid">
+            <div class="term-pane">
+              <div class="term-bar">
+                <span class="term-title">Saída bruta · git status --short (1.000 staged)</span>
+                <span class="pill pill-muted num">10.013 tokens</span>
+              </div>
+              <div class="term-body"><span class="t-cmd">$ git status --short</span>
+A  src/modules/mod_0001.ts
+A  src/modules/mod_0002.ts
+A  src/modules/mod_0003.ts
+A  src/modules/mod_0004.ts
+A  src/modules/mod_0005.ts
+A  src/modules/mod_0006.ts
+<span class="t-dim">... (+992 linhas A  src/modules/mod_0007..0998.ts) ...</span>
+A  src/modules/mod_0999.ts
+A  src/modules/mod_1000.ts</div>
+            </div>
+
+            <div class="term-pane after">
+              <div class="term-bar">
+                <span class="term-title">PRUNE Engine · --format auto</span>
+                <span class="pill pill-emerald num">105 tokens (−99,0%) · 4/4 evidências</span>
+              </div>
+              <div class="term-body"><span class="t-cmd">$ git status --short</span>
+A  src/modules/mod_0001.ts
+A  src/modules/mod_0002.ts
+A  src/modules/mod_0003.ts
+A  src/modules/mod_0004.ts
+A  src/modules/mod_0005.ts
+<span class="t-prune">[prune] 993 lines omitted (top dirs: src: 993)</span>
+A  src/modules/mod_0999.ts
+A  src/modules/mod_1000.ts</div>
+            </div>
+          </div>
+
+          <div class="inspect-box">
+            <p>
+              <strong>Conflitos sempre visíveis:</strong> cabeçalhos de branch e qualquer marcador de conflito (<code>UU</code>, <code>AA</code>, <code>both modified</code>) nunca são colapsados em <code>git status</code> longo, <code>-s</code> ou <code>--porcelain</code>.
+            </p>
+            <code>4/4 evidências · 24.453 → 289 bytes</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Installation -->
+    <section class="block" id="instalacao">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Instalação</div>
+            <h2>Escolha o modo adequado ao seu agente</h2>
+            <p class="section-desc">
+              Zero dependências externas. O PRUNE Engine usa apenas Python 3.10+ da biblioteca padrão; o instalador é atômico, recusa symlinks e preserva arquivos personalizados.
+            </p>
+          </div>
+        </div>
+
+        <div class="tabs-bar" role="tablist" aria-label="Métodos de instalação">
+          <button class="tab-btn" type="button" role="tab" id="tab-install-codex" aria-controls="panel-install-codex" aria-selected="true" data-tab-group="install">Codex CLI</button>
+          <button class="tab-btn" type="button" role="tab" id="tab-install-multi" aria-controls="panel-install-multi" aria-selected="false" data-tab-group="install">Claude Code / Gemini CLI / OpenCode / Todos</button>
+          <button class="tab-btn" type="button" role="tab" id="tab-install-skill" aria-controls="panel-install-skill" aria-selected="false" data-tab-group="install">Skill (arquivo único, 304 tokens)</button>
+        </div>
+
+        <div class="tab-panel" id="panel-install-codex" role="tabpanel" aria-labelledby="tab-install-codex" data-panel-group="install">
+          <div class="code-card">
+            <div class="code-card-head">
+              <span>Marketplace do Codex · engine-beta-2</span>
+              <button class="copy-btn" type="button" data-copy-target="code-codex">Copiar</button>
+            </div>
+            <pre><code id="code-codex">codex plugin marketplace add bieuzl/prune --ref engine-beta-2
+codex plugin add prune-engine@prune</code></pre>
+            <div class="code-note">
+              Abra uma nova sessão do Codex e use <code>$prune-engine:prune-engine</code> para comandos com logs extensos, ou rode <code>./scripts/install.sh /caminho/do/projeto --agent codex</code> para ativar o hook automático <code>PreToolUse</code>.
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="panel-install-multi" role="tabpanel" aria-labelledby="tab-install-multi" data-panel-group="install" hidden>
+          <div class="code-card">
+            <div class="code-card-head">
+              <span>Instalador multi-agente · engine-beta-2</span>
+              <button class="copy-btn" type="button" data-copy-target="code-multi">Copiar</button>
+            </div>
+            <pre><code id="code-multi"># 1. Baixe e extraia o pacote da release engine-beta-2
+curl -fsSLO https://github.com/bieuzl/prune/releases/download/engine-beta-2/prune-engine.zip
+unzip prune-engine.zip -d prune-engine && cd prune-engine
+
+# 2. Instale skill + hook automático em todos os agentes suportados
+./scripts/install.sh /caminho/do/projeto --agent all
+
+# Ou escolha um agente específico (use --dry-run para simular antes):
+./scripts/install.sh /caminho/do/projeto --agent claude
+./scripts/install.sh /caminho/do/projeto --agent gemini
+./scripts/install.sh /caminho/do/projeto --agent opencode
+./scripts/install.sh /caminho/do/projeto --agent codex --dry-run</code></pre>
+            <div class="code-note">
+              Para remover com segurança preservando customizações do usuário, adicione <code>--uninstall</code>. Consulte <a href="https://github.com/bieuzl/prune/blob/main/docs/engine.md" target="_blank" rel="noopener">docs/engine.md</a> e <a href="https://github.com/bieuzl/prune/blob/main/docs/hooks.md" target="_blank" rel="noopener">docs/hooks.md</a>.
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="panel-install-skill" role="tabpanel" aria-labelledby="tab-install-skill" data-panel-group="install" hidden>
+          <div class="code-card">
+            <div class="code-card-head">
+              <span>SKILL.md isolada · v0.5.0-beta · 304 tokens</span>
+              <button class="copy-btn" type="button" data-copy-target="code-skill">Copiar</button>
+            </div>
+            <pre><code id="code-skill">(
+  set -eu
+  dir=.agents/skills/prune
+  mkdir -p "$dir"
+  tmp=$(mktemp "$dir/.download.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  curl -fsSL https://raw.githubusercontent.com/bieuzl/prune/v0.5.0-beta/SKILL.md -o "$tmp"
+  ln "$tmp" "$dir/SKILL.md"
+)</code></pre>
+            <div class="code-note">
+              Instala apenas <code>.agents/skills/prune/SKILL.md</code> no projeto atual sem sobrescrever arquivos existentes. Também disponível como <a href="https://github.com/bieuzl/prune/releases/download/v0.5.0-beta/prune-v0.5.0-beta.zip" target="_blank" rel="noopener">prune-v0.5.0-beta.zip</a>.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supported Formats -->
+    <section class="block" id="formatos">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">PRUNE Engine · --format auto</div>
+            <h2>Formatos reconhecidos com segurança</h2>
+            <p class="section-desc">
+              O motor opera em modo <em>fail-closed</em>: só compacta estruturas que reconhece com certeza. Qualquer saída desconhecida — ou maior que 16 MiB — passa na íntegra sem alteração.
+            </p>
+          </div>
+        </div>
+
+        <div class="formats-grid">
+          <article class="format-card">
+            <h3>Node.js TAP e spec <span class="cmd-tag">node --test</span></h3>
+            <p>Resume sequências consecutivas de <code>ok</code> e <code>✔</code>, preservando <code>not ok</code>, <code>✖</code>, blocos YAML de falha, <code>SKIP</code>/<code>TODO</code> e totais.</p>
+          </article>
+          <article class="format-card">
+            <h3>Python pytest <span class="cmd-tag">pytest -v</span></h3>
+            <p>Colapsa linhas <code>PASSED</code> consecutivas (inclusive <code>pytest-xdist</code>) e mantém cabeçalho, <code>FAILURES</code>, <code>ERRORS</code>, avisos e resumo.</p>
+          </article>
+          <article class="format-card">
+            <h3>Vitest e Jest <span class="cmd-tag">vitest · jest</span></h3>
+            <p>Resume arquivos/testes <code>PASS</code> e <code>✓</code> consecutivos mantendo falhas, diffs, avisos e rodapé <code>Test Files</code> / <code>Tests</code>.</p>
+          </article>
+          <article class="format-card">
+            <h3>Rust e Go <span class="cmd-tag">cargo · go test</span></h3>
+            <p>Agrupa <code>test ... ok</code> e pares <code>=== RUN</code> / <code>--- PASS</code> sem diagnósticos, preservando <code>FAILED</code>, panics e <code>test result:</code>.</p>
+          </article>
+          <article class="format-card">
+            <h3>Git status e diff <span class="cmd-tag">git</span></h3>
+            <p>Agrupa listagens extensas por pasta mantendo conflitos no <code>git status</code>; omite lockfiles e <code>.min.js</code>/<code>.map</code> mantendo o diff de código-fonte intacto.</p>
+          </article>
+          <article class="format-card">
+            <h3>Logs, builds e linters <span class="cmd-tag">vite · tsc · ruff</span></h3>
+            <p>Compacta <code>INFO</code>/<code>DEBUG</code>/<code>TRACE</code> intercalados, barras <code>\r</code>, assets de Vite/Webpack/Docker e repetições de <code>tsc</code>, <code>eslint</code> e <code>ruff</code>.</p>
+          </article>
+        </div>
+
+        <div class="guarantees">
+          <div class="guarantee">
+            <strong>Logs privados (0600) com limpeza</strong>
+            Em falhas compactadas, a saída integral é gravada sem seguir symlinks e arquivos com mais de 24h são removidos automaticamente.
+          </div>
+          <div class="guarantee">
+            <strong>Inspeção sob demanda (--inspect)</strong>
+            Consulte apenas <code>--match</code> com contexto ou <code>--lines START:END</code> em vez de reenviar milhares de linhas ao modelo.
+          </div>
+          <div class="guarantee">
+            <strong>Estatísticas 100% offline (opt-in)</strong>
+            Desativado por padrão e sem telemetria. Com <code>PRUNE_STATS=1</code>, grava metadados locais em <code>~/.local/share/prune/stats.jsonl</code>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Benchmarks -->
+    <section class="block" id="benchmarks">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Benchmarks verificáveis</div>
+            <h2>Números reais, sem projeções sintéticas</h2>
+            <p class="section-desc">
+              Todas as contagens de saída de terminal usam <code>o200k_base</code> e vêm de arquivos JSONL públicos no repositório, incluindo o cenário em que o PRUNE perdeu para o controle.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-stack">
+          <!-- Table 1: Engine comparison -->
+          <div class="table-card">
+            <div class="table-card-head">
+              <h3>1. Motores locais: PRUNE Engine vs Caveman Engine vs RTK OSS</h3>
+              <a class="source-link" href="https://github.com/bieuzl/prune/blob/main/benchmarks/engine.md" target="_blank" rel="noopener">benchmarks/engine.md ↗</a>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cenário</th>
+                    <th class="num">Sem filtro</th>
+                    <th class="num">PRUNE Engine</th>
+                    <th class="num">Caveman Engine</th>
+                    <th class="num">RTK OSS</th>
+                    <th>Evidências preservadas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>TAP com 122 testes</strong></td>
+                    <td class="num cell-muted">6.224</td>
+                    <td class="num delta-good">1.003 (−83,9% vs Caveman)</td>
+                    <td class="num">6.224</td>
+                    <td class="num">41</td>
+                    <td><strong>PRUNE 10/10</strong> · Caveman 10/10 · RTK 3/10</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Logs intercalados <code>INFO</code> + <code>DEBUG</code></strong></td>
+                    <td class="num cell-muted">21.538</td>
+                    <td class="num delta-good">100 (auto) / 115 (prefixo)</td>
+                    <td class="num">139 (trim-2)</td>
+                    <td class="num">56</td>
+                    <td><strong>3/3 em todos</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>3.000 linhas de progresso</strong></td>
+                    <td class="num cell-muted">20.020</td>
+                    <td class="num delta-good">44</td>
+                    <td class="num">79</td>
+                    <td class="num">46</td>
+                    <td><strong>3/3 em todos</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Table 2: 7 realworld scenarios -->
+          <div class="table-card">
+            <div class="table-card-head">
+              <h3>2. Sete cenários reais de ferramentas de desenvolvimento</h3>
+              <a class="source-link" href="https://github.com/bieuzl/prune/blob/main/benchmarks/engine-realworld.jsonl" target="_blank" rel="noopener">benchmarks/engine-realworld.jsonl ↗</a>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cenário</th>
+                    <th>Comando</th>
+                    <th class="num">Bruto</th>
+                    <th class="num">PRUNE</th>
+                    <th class="num">Redução</th>
+                    <th class="num">Evidências</th>
+                    <th class="num">--inspect</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>1.000 arquivos staged</td>
+                    <td class="cell-code">git status --short</td>
+                    <td class="num cell-muted">10.013</td>
+                    <td class="num">105</td>
+                    <td class="num delta-good">−99,0%</td>
+                    <td class="num">4/4</td>
+                    <td class="num cell-muted">—</td>
+                  </tr>
+                  <tr>
+                    <td>Diff com lockfile + código</td>
+                    <td class="cell-code">git diff</td>
+                    <td class="num cell-muted">5.382</td>
+                    <td class="num">211</td>
+                    <td class="num delta-good">−96,1%</td>
+                    <td class="num">6/6</td>
+                    <td class="num cell-muted">—</td>
+                  </tr>
+                  <tr>
+                    <td>120 testes Node (<code>spec</code>)</td>
+                    <td class="cell-code">node --test suite.test.cjs</td>
+                    <td class="num cell-muted">2.189</td>
+                    <td class="num">741</td>
+                    <td class="num delta-good">−66,1%</td>
+                    <td class="num">10/10</td>
+                    <td class="num cell-muted">96</td>
+                  </tr>
+                  <tr>
+                    <td>200 testes Python (<code>-v</code>)</td>
+                    <td class="cell-code">pytest -v</td>
+                    <td class="num cell-muted">4.373</td>
+                    <td class="num">585</td>
+                    <td class="num delta-good">−86,6%</td>
+                    <td class="num">9/9</td>
+                    <td class="num cell-muted">72</td>
+                  </tr>
+                  <tr>
+                    <td>100 suítes Vitest</td>
+                    <td class="cell-code">vitest run</td>
+                    <td class="num cell-muted">2.091</td>
+                    <td class="num">649</td>
+                    <td class="num delta-good">−69,0%</td>
+                    <td class="num">6/6</td>
+                    <td class="num cell-muted">77</td>
+                  </tr>
+                  <tr>
+                    <td>150 testes Rust</td>
+                    <td class="cell-code">cargo test</td>
+                    <td class="num cell-muted">2.187</td>
+                    <td class="num">371</td>
+                    <td class="num delta-good">−83,0%</td>
+                    <td class="num">8/8</td>
+                    <td class="num cell-muted">69</td>
+                  </tr>
+                  <tr>
+                    <td>120 testes Go (<code>-v</code>)</td>
+                    <td class="cell-code">go test -v ./...</td>
+                    <td class="num cell-muted">2.571</td>
+                    <td class="num">249</td>
+                    <td class="num delta-good">−90,3%</td>
+                    <td class="num">7/7</td>
+                    <td class="num cell-muted">72</td>
+                  </tr>
+                  <tr class="row-total">
+                    <td>Total (7 cenários)</td>
+                    <td class="cell-muted">100% exit code + hook reescrito</td>
+                    <td class="num">28.806</td>
+                    <td class="num">2.911</td>
+                    <td class="num delta-good">−89,9%</td>
+                    <td class="num">50/50</td>
+                    <td class="num cell-muted">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Table 3: Live sessions with auto hook -->
+          <div class="table-card">
+            <div class="table-card-head">
+              <h3>3. Sessões ao vivo com hook automático (Codex + <code>gpt-5.6-luna</code>, 100% aprovadas)</h3>
+              <a class="source-link" href="https://github.com/bieuzl/prune/blob/main/benchmarks/engine-auto.jsonl" target="_blank" rel="noopener">engine-auto.jsonl · engine-sessions.jsonl ↗</a>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Conjunto</th>
+                    <th>Cenário</th>
+                    <th class="num">Controle</th>
+                    <th class="num">PRUNE Engine</th>
+                    <th class="num">Caveman</th>
+                    <th class="num">Variação vs controle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="cell-code">engine-auto.jsonl</td>
+                    <td>TAP com 402 testes (tokens totais)</td>
+                    <td class="num cell-muted">197.516,5</td>
+                    <td class="num"><strong>104.402,5</strong></td>
+                    <td class="num cell-muted">—</td>
+                    <td class="num delta-good">−47,14%</td>
+                  </tr>
+                  <tr>
+                    <td class="cell-code">engine-auto.jsonl</td>
+                    <td>Progresso ruidoso (tokens totais)</td>
+                    <td class="num cell-muted">125.046,0</td>
+                    <td class="num"><strong>108.345,0</strong></td>
+                    <td class="num cell-muted">—</td>
+                    <td class="num delta-good">−13,36%</td>
+                  </tr>
+                  <tr class="row-total">
+                    <td class="cell-code">engine-auto.jsonl</td>
+                    <td>Média dos 2 cenários (tokens totais)</td>
+                    <td class="num">161.281,3</td>
+                    <td class="num">106.373,8</td>
+                    <td class="num cell-muted">—</td>
+                    <td class="num delta-good">−34,04%</td>
+                  </tr>
+                  <tr>
+                    <td class="cell-code">engine-sessions.jsonl</td>
+                    <td><code>node --test</code> (<code>spec</code>, sem cache + saída)</td>
+                    <td class="num cell-muted">21.368,5</td>
+                    <td class="num"><strong>14.813,0</strong></td>
+                    <td class="num">23.168,5</td>
+                    <td class="num delta-good">−30,7%</td>
+                  </tr>
+                  <tr>
+                    <td class="cell-code">engine-sessions.jsonl</td>
+                    <td>1.000 módulos, Git limpo (tokens totais)</td>
+                    <td class="num cell-muted">156.964,0</td>
+                    <td class="num"><strong>107.586,5</strong></td>
+                    <td class="num">149.351,5</td>
+                    <td class="num delta-good">−31,5%</td>
+                  </tr>
+                  <tr>
+                    <td class="cell-code">engine-sessions.jsonl</td>
+                    <td>1.000 módulos staged (tokens totais)*</td>
+                    <td class="num"><strong>127.872,5</strong></td>
+                    <td class="num">178.839,5</td>
+                    <td class="num">231.236,5</td>
+                    <td class="num delta-warn">+39,9%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="table-footnote">
+              * Em <code>grande-staged</code>, o modelo encadeou <code>git status</code> com operadores de shell (<code>&amp;&amp;</code> / <code>;</code>), então o hook <em>fail-closed</em> deixou o comando passar sem reescrita e os turnos adicionais elevaram o total acima do controle (ainda 22,7% abaixo do Caveman). Amostras de 2 repetições por braço em projetos controlados.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Multi-agent hooks -->
+    <section class="block" id="hooks">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Hooks multi-agente</div>
+            <h2>Interceptação transparente sem depender da memória do modelo</h2>
+            <p class="section-desc">
+              O hook <code>auto_test.py</code> envolve comandos compatíveis com <code>prune.py --format auto --keep-failure-log -- ...</code> seguindo uma lista explícita de comandos isolados.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Agente</th>
+                  <th>Arquivo configurado pelo instalador</th>
+                  <th>Evento interceptado</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Codex CLI</strong></td>
+                  <td class="cell-code">.codex/hooks.json</td>
+                  <td class="cell-code">PreToolUse (^Bash$)</td>
+                </tr>
+                <tr>
+                  <td><strong>Claude Code</strong></td>
+                  <td class="cell-code">.claude/settings.json</td>
+                  <td class="cell-code">PreToolUse (Bash)</td>
+                </tr>
+                <tr>
+                  <td><strong>Gemini CLI</strong></td>
+                  <td class="cell-code">.gemini/settings.json</td>
+                  <td class="cell-code">BeforeTool (run_shell_command)</td>
+                </tr>
+                <tr>
+                  <td><strong>OpenCode</strong></td>
+                  <td class="cell-code">.opencode/plugins/prune.js</td>
+                  <td class="cell-code">tool.execute.before (bash)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-footnote">
+            <strong>Política fail-closed:</strong> pipes, redirecionamentos, subshells, <code>&amp;&amp;</code>, <code>;</code>, aspas, globs, sessões interativas (<code>tty</code>), comandos em segundo plano (<code>run_in_background</code>) e comandos com permissões elevadas de sandbox passam sempre intocados.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <strong style="color: var(--ink); letter-spacing: 0.05em;">PRUNE</strong> · <span>v0.5.0-beta (Skill) · engine-beta-2 / 1.0.0-beta.2 (Engine)</span>
+          <p class="footer-note">
+            As sessões ao vivo publicadas usam 2 repetições por configuração no Codex e não garantem a mesma economia em repositórios diferentes. Todo o projeto pode ser validado offline com <code>python3 -B -m unittest discover -s tests</code> e <code>python3 -B benchmarks/verify.py</code>.
+          </p>
+        </div>
+        <div class="footer-links" aria-label="Links do repositório">
+          <a href="https://github.com/bieuzl/prune" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/bieuzl/prune/releases/latest" target="_blank" rel="noopener">Latest Release</a>
+          <a href="https://github.com/bieuzl/prune/blob/main/docs/engine.md" target="_blank" rel="noopener">docs/engine.md</a>
+          <a href="https://github.com/bieuzl/prune/blob/main/docs/hooks.md" target="_blank" rel="noopener">docs/hooks.md</a>
+          <a href="https://github.com/bieuzl/prune/blob/main/benchmarks/engine.md" target="_blank" rel="noopener">benchmarks/engine.md</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('[role="tab"]');
+
+      function activateTab(tab) {
+        var group = tab.getAttribute('data-tab-group');
+        var targetId = tab.getAttribute('aria-controls');
+        document.querySelectorAll('[role="tab"][data-tab-group="' + group + '"]').forEach(function (btn) {
+          btn.setAttribute('aria-selected', btn === tab ? 'true' : 'false');
+        });
+        document.querySelectorAll('[role="tabpanel"][data-panel-group="' + group + '"]').forEach(function (panel) {
+          panel.hidden = panel.id !== targetId;
+        });
+      }
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          activateTab(tab);
+        });
+        tab.addEventListener('keydown', function (event) {
+          var group = tab.getAttribute('data-tab-group');
+          var siblings = Array.prototype.slice.call(
+            document.querySelectorAll('[role="tab"][data-tab-group="' + group + '"]')
+          );
+          var idx = siblings.indexOf(tab);
+          if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            var next = siblings[(idx + 1) % siblings.length];
+            activateTab(next);
+            next.focus();
+          } else if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            var prev = siblings[(idx - 1 + siblings.length) % siblings.length];
+            activateTab(prev);
+            prev.focus();
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-copy-target]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var el = document.getElementById(btn.getAttribute('data-copy-target'));
+          if (!el) return;
+          var text = el.textContent;
+
+          function showCopied() {
+            var original = btn.textContent;
+            btn.textContent = 'Copiado';
+            btn.classList.add('copied');
+            window.setTimeout(function () {
+              btn.textContent = original;
+              btn.classList.remove('copied');
+            }, 1600);
+          }
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(showCopied).catch(fallbackCopy);
+          } else {
+            fallbackCopy();
+          }
+
+          function fallbackCopy() {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              document.execCommand('copy');
+              showCopied();
+            } finally {
+              document.body.removeChild(ta);
+            }
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
