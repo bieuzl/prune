@@ -2,23 +2,23 @@
 
 # PRUNE
 
-**Spend fewer tokens finding the bug. Keep the checks that prove the fix.**
+**Gaste menos tokens para encontrar o erro. Mantenha os testes que comprovam a correção.**
 
-[![Version](https://img.shields.io/badge/version-v0.5.0--beta-23654c)](https://github.com/bieuzl/prune/releases/tag/v0.5.0-beta)
-[![Skill](https://img.shields.io/badge/SKILL.md-304_tokens-334155)](SKILL.md)
-[![Dependencies](https://img.shields.io/badge/runtime_dependencies-0-23654c)](#install)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-v0.5.0--beta-23654c)](https://github.com/bieuzl/prune/releases/tag/v0.5.0-beta)
+[![Tamanho da skill](https://img.shields.io/badge/SKILL.md-304_tokens-334155)](SKILL.md)
+[![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-23654c)](#como-instalar)
 
-[Install](#install) · [Try it](#try-it) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Roadmap](#roadmap)
+[Como instalar](#como-instalar) · [Exemplos](#exemplos) · [Como funciona](#como-funciona) · [Resultados](#resultados) · [Próximos passos](#próximos-passos)
 
 </div>
 
-PRUNE is a single Markdown skill for coding agents. It helps the agent pick the files worth reading, trace a bug through shared code and stop once the fix is verified.
+O PRUNE é uma skill para agentes de programação que cabe em um único arquivo Markdown. Ele orienta o agente a escolher quais arquivos ler, rastrear a origem de erros em código compartilhado e encerrar a tarefa assim que os testes confirmarem a correção.
 
-In a Codex task with **1,000 staged modules**, PRUNE used **30.5% fewer tokens per verified fix** than the same agent working alone. Both passed twice. With a clean Git index, the agent alone won. [See the measurements](#benchmarks).
+Em um projeto com **1.000 módulos preparados para commit**, o Codex com PRUNE usou **30,5% menos tokens por correção verificada** que o Codex sozinho. As duas configurações passaram nos testes em ambas as tentativas. Com o mesmo projeto e o Git limpo, o Codex sozinho foi mais econômico. [Confira os resultados](#resultados).
 
-## Install
+## Como instalar
 
-From the root of a project, run this in Bash or Zsh. It installs the pinned beta for that project only and refuses to overwrite an existing skill.
+Na raiz do projeto, execute o comando abaixo no Bash ou no Zsh. Ele instala a versão v0.5.0-beta apenas nesse projeto e preserva qualquer instalação existente.
 
 ```sh
 (
@@ -32,64 +32,66 @@ From the root of a project, run this in Bash or Zsh. It installs the pinned beta
 )
 ```
 
-Or [download the ZIP](https://github.com/bieuzl/prune/releases/download/v0.5.0-beta/prune-v0.5.0-beta.zip) and put its only file in `.agents/skills/prune/`. Start a fresh Codex session in the project.
+Se preferir, [baixe o ZIP](https://github.com/bieuzl/prune/releases/download/v0.5.0-beta/prune-v0.5.0-beta.zip) e extraia o arquivo `SKILL.md` para `.agents/skills/prune/`. Depois, abra uma nova sessão do Codex no projeto.
 
-PRUNE installs no hooks, proxy or background process. You can [read the whole skill](SKILL.md) before using it. To uninstall, remove the copy you installed.
+O PRUNE funciona sem hooks, proxy ou processos em segundo plano. Você pode [ler todas as instruções](SKILL.md) antes de usar. Para desinstalar, remova o arquivo que você instalou.
 
-## Try it
+## Exemplos
 
-**Debug a shared calculation**
+**Corrigir um cálculo compartilhado**
 
-> $prune The dashboard and CSV export disagree on completed orders. Trace the first wrong value, preserve both interfaces and test cancelled orders and an empty list.
+> $prune O painel e o CSV mostram quantidades diferentes de pedidos concluídos. Descubra onde os valores começam a divergir. Preserve os dois formatos de saída e teste pedidos cancelados e uma lista vazia.
 
-**Investigate noisy CI**
+**Investigar falhas em um log extenso**
 
-> $prune Find the distinct failures in the test output. Keep the exit status and failing locations. Fix the cause and tell me which checks passed.
+> $prune Identifique as falhas distintas na saída dos testes. Preserve o código de saída e a localização de cada falha. Corrija a causa e me diga quais verificações passaram.
 
-**Run a small example**
+**Experimentar na Mini Loja**
 
-Download [Mini Loja](https://github.com/bieuzl/prune/releases/download/v0.5.0-beta/mini-loja-v05.zip), extract it and open the project in Codex. The skill is already installed in the example. The tests require Node.js.
+[Baixe a Mini Loja](https://github.com/bieuzl/prune/releases/download/v0.5.0-beta/mini-loja-v05.zip), extraia o ZIP e abra a pasta do projeto no Codex. O exemplo já vem com o PRUNE instalado. Você precisa do Node.js para executar os testes.
 
-> $prune Fix the shipping threshold in TAREFA.md. Preserve the tests and both checkout formats. Run node --test loja.test.cjs and report the result.
+> $prune Leia TAREFA.md e corrija o cálculo do frete grátis. Preserve os testes e os formatos do recibo e do pedido. Execute `node --test loja.test.cjs` e informe o resultado.
 
-The example starts with 8 passing tests and 4 failures. All 12 should pass after the fix.
+A Mini Loja começa com 8 testes aprovados e 4 falhas intencionais. Depois da correção, os 12 testes devem passar.
 
-## How it works
+## Como funciona
 
-Imagine a one-line bug in a shared order summary surrounded by 1,000 unrelated modules.
+Imagine que o erro esteja em uma única linha do cálculo de pedidos, em um repositório com mil módulos sem relação com o problema.
 
-| Decision | What PRUNE asks the agent to do |
+| Decisão | Como o PRUNE orienta o agente |
 |---|---|
-| Where to start | Limit long listings before they enter context. Read nearby implementation and tests together. |
-| What to change | Follow the first incorrect value. Check which callers rely on the current contract. |
-| How to handle noise | Keep exit status, totals, distinct failures and locations. Recover missing details before rerunning a command. |
-| When to coordinate | Delegate only when authorized and useful. Give each shared file one writer and verify the combined result. |
-| When to stop | Check the requested behavior and a nearby counterexample. Report remaining uncertainty. |
+| Por onde começar | Limitar listagens extensas antes de enviá-las ao modelo. Ler o código relevante e seus testes em conjunto. |
+| O que alterar | Rastrear o primeiro valor incorreto e conferir quais partes do sistema dependem do comportamento atual. |
+| Como lidar com logs extensos | Preservar o código de saída, os totais, as falhas distintas e suas localizações. Recuperar detalhes ausentes antes de repetir o comando. |
+| Quando dividir o trabalho | Delegar apenas com autorização e quando houver vantagem. Definir um responsável por editar cada arquivo compartilhado e verificar o resultado integrado. |
+| Quando encerrar | Testar o comportamento solicitado e um caso próximo que possa revelar um erro. Informar o que ainda ficou incerto. |
 
-The skill guides the model. It cannot enforce command limits or guarantee savings. Its 304-token size was measured with `o200k_base`.
+A skill orienta o modelo. Ela não impõe limites aos comandos nem garante economia. O arquivo ocupa 304 tokens na codificação `o200k_base`.
 
-## Benchmarks
+## Resultados
 
-Mean total tokens per verified fix. Lower is better. Each cell represents two successful runs.
+A tabela mostra a média de tokens por correção verificada. Quanto menor, melhor. Cada célula representa duas execuções bem-sucedidas.
 
-| Task | Codex alone | PRUNE v0.4 | PRUNE v0.5 |
+| Cenário | Codex sozinho | PRUNE v0.4 | PRUNE v0.5 |
 |---|---:|---:|---:|
-| 1,000 modules staged in Git | 94,094 | 94,415.5 | **65,405** |
-| 3,000 lines of test output | 82,650 | **65,943** | 74,500.5 |
-| Same 1,000 modules, clean Git index | **64,474** | 97,798.5 | 97,838.5 |
+| 1.000 módulos preparados para commit | 94.094 | 94.415,5 | **65.405** |
+| 3.000 linhas de saída dos testes | 82.650 | **65.943** | 74.500,5 |
+| Os mesmos 1.000 módulos, com o Git limpo | **64.474** | 97.798,5 | 97.838,5 |
 
-The staged task shows where PRUNE helps most. Average terminal output fell from 30,666.5 characters to 3,280. With a clean index, PRUNE used five commands per run while the agent alone used three. Extra turns can outweigh shorter output.
+O maior ganho apareceu com os arquivos preparados para commit. A saída média do terminal caiu de 30.666,5 para 3.280 caracteres. Com o Git limpo, o Codex com PRUNE executou cinco comandos por tentativa e o Codex sozinho executou três. Nesse cenário, as chamadas extras consumiram mais tokens do que a redução da saída economizou.
 
-These synthetic trials used Codex CLI 0.177.4 with gpt-6.3-astra at medium effort. Each fresh session received the same task. Skill conditions loaded the full text through AGENTS.md to isolate the instructions. A separate project-local smoke test confirmed explicit activation with `$prune`.
+### Como medimos
 
-We sum input tokens including cached input and output tokens across attempts, then divide by verified fixes. Token totals do not predict billing. Two repeats per condition are too few to predict gains in another codebase.
+Usamos o Codex CLI 0.177.4 com o modelo `gpt-6.3-astra` e esforço de raciocínio médio em projetos de teste. Para cada cenário, abrimos sessões novas com a mesma tarefa. Nas sessões com skill, carregamos o texto completo pelo `AGENTS.md` para medir o efeito das instruções. Em um teste separado, confirmamos a ativação explícita com `$prune` em um projeto local.
 
-[Inspect all 18 measurements](benchmarks/trials.jsonl) or run `python3 benchmarks/verify.py` from a checkout to verify the skill digest and recalculate the table offline.
+Somamos os tokens de entrada, inclusive os que vieram do cache, e os de saída de todas as tentativas. Dividimos esse total pelo número de correções verificadas. Essa contagem não prevê o valor da cobrança. Duas repetições por configuração são insuficientes para prever a economia em outro projeto.
 
-## Roadmap
+[Consulte as 18 medições](benchmarks/trials.jsonl) ou execute `python3 benchmarks/verify.py` na raiz do repositório clonado para conferir a integridade da skill e recalcular a tabela sem acesso à internet.
 
-- Reduce extra reads on clean repositories while preserving the staged-file advantage.
-- Keep distant failures visible in long test logs and test missing output explicitly.
-- Repeat comparisons on more projects and publish regressions alongside improvements.
+## Próximos passos
 
-Found a case where PRUNE does extra work? [Open an issue](https://github.com/bieuzl/prune/issues/new) with a minimal example, model, checks and command counts. Remove private code and credentials first.
+- Reduzir leituras extras em repositórios limpos e preservar o ganho com arquivos preparados para commit.
+- Detectar falhas distantes entre si em logs extensos e testar como o agente reage a saídas incompletas.
+- Repetir as comparações em mais projetos e publicar tanto os ganhos quanto as regressões.
+
+Encontrou um caso em que o PRUNE gera trabalho extra? [Abra uma issue](https://github.com/bieuzl/prune/issues/new) com um exemplo mínimo, o modelo usado, os testes executados e a quantidade de comandos. Remova credenciais e código privado antes de publicar.
