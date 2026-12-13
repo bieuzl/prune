@@ -10,7 +10,7 @@
 [![Compatibilidade](https://img.shields.io/badge/IA-Claude_%C2%B7_Codex_%C2%B7_Gemini_%C2%B7_OpenCode_%C2%B7_Cursor_%C2%B7_API-0f766e)](#4-formas-de-usar-com-qualquer-ia)
 [![CI](https://github.com/bieuzl/prune/actions/workflows/ci.yml/badge.svg)](https://github.com/bieuzl/prune/actions/workflows/ci.yml)
 
-[4 formas de usar](#4-formas-de-usar-com-qualquer-ia) · [Resultados medidos](#resultados-medidos) · [Motor & CLI](#motor-auditoria-e-proxy) · [Comparação](#comparação-de-motores-e-ferramentas-reais) · [Verificação](#verificação) · [Limitações](#limitações)
+[4 formas de usar](#4-formas-de-usar-com-qualquer-ia) · [Resultados medidos](#resultados-medidos) · [Motor, auditoria e proxy](#motor-auditoria-e-proxy) · [Verificação](#verificação) · [Limitações](#limitações)
 
 </div>
 
@@ -124,34 +124,27 @@ Para clientes OpenAI (`OPENAI_BASE_URL="http://127.0.0.1:8788/v1"`), use `--upst
 
 ## Resultados medidos
 
-Todos os números abaixo vêm de arquivos JSONL públicos e verificáveis localmente via [`benchmarks/verify.py`](benchmarks/verify.py). Não fazemos projeções para projetos não testados.
+Todos os números abaixo vêm de arquivos JSONL públicos e verificáveis localmente via [`benchmarks/verify.py`](benchmarks/verify.py), medindo exclusivamente o PRUNE frente ao agente sem PRUNE e à saída bruta do terminal.
 
-### 32 sessões ao vivo pareadas (`benchmarks/turn-master-sessions.jsonl`)
+### Sessões completas ao vivo (`benchmarks/turn-master-sessions.jsonl`)
 
-Comparamos 4 configurações em **4 cenários distintos** (`grande-clean`, `grande-staged`, `logs`, `node-spec`), com 2 repetições por célula (**32 sessões no total**, **32/32 correções verificadas**, `gpt-5.6-luna`, esforço baixo):
+Avaliação pareada em **4 cenários distintos** (`grande-clean`, `grande-staged`, `logs`, `node-spec`), com 2 repetições por célula (**24 sessões verificadas**, `gpt-5.6-luna`, esforço baixo):
 
-| Configuração | Tokens totais/sessão | vs Controle | vs Caveman | vs v0.5 | Sem cache + saída | Comandos/sessão | Tempo médio | Aprovação |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Controle (sem skill/hook) | 152.339,0 | — | +0,4% | +18,2% | 27.827,0 | 4,75 | 41,11s | 8/8 |
-| Caveman (`SKILL.md`, 1.158 tok)* | 151.786,9 | −0,4% | — | +17,7% | 24.170,9 | 4,75 | 53,75s | 8/8 |
-| PRUNE `v0.5` (`SKILL.md`, 304 tok) | 128.915,9 | −15,4% | −15,1% | — | 21.411,9 | 4,88 | 51,11s | 8/8 |
-| **PRUNE `v0.6.0-beta` (566 tok + hook)** | **111.742,4** | **−26,6%** | **−26,4%** | **−13,3%** | **21.374,4** | **3,88** | **32,19s** | **8/8** |
+| Configuração | Tokens totais/sessão | vs Sem PRUNE | vs `v0.5` | Sem cache + saída | Comandos/sessão | Tempo médio | Aprovação |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Sem PRUNE (controle) | 152.339,0 | — | +18,2% | 27.827,0 | 4,75 | 41,11s | 8/8 |
+| PRUNE `v0.5` (`SKILL.md`, 304 tok) | 128.915,9 | −15,4% | — | 21.411,9 | 4,88 | 51,11s | 8/8 |
+| **PRUNE `v0.6.0-beta` (566 tok + hook)** | **111.742,4** | **−26,6%** | **−13,3%** | **21.374,4** | **3,88** | **32,19s** | **8/8** |
 
-**Desempenho por cenário (média de tokens totais por sessão — PRUNE `v0.6.0-beta` vence controle e Caveman nos 4 de 4 cenários):**
+**Desempenho por cenário (média de tokens totais por sessão):**
 
-| Cenário | Controle | Caveman* | PRUNE `v0.5` | **PRUNE `v0.6.0-beta`** | Variação vs Controle |
-|---|---:|---:|---:|---:|---:|
-| **`grande-clean`** (1.000 módulos, Git limpo) | 163.006,5 | 193.854,0 | 147.415,0 | **105.801,0** | **−35,1%** |
-| **`grande-staged`** (1.000 módulos staged) | 216.950,0 | 140.044,5 | 128.755,0 | **135.016,0** | **−37,8%** |
-| **`logs`** (3.000 linhas de progresso nos testes) | 107.178,0 | 130.963,0 | 114.992,5 | **89.556,5** | **−16,4%** |
-| **`node-spec`** (`node --test`, reporter `spec`) | 122.221,5 | 142.286,0 | 124.501,0 | **116.596,0** | **−4,6%** |
-| **Média dos 4 cenários (32 sessões)** | **152.339,0** | **151.786,9** | **128.915,9** | **111.742,4** | **−26,6%** |
-
-\* Nas sessões ao vivo, o braço `caveman` foi medido apenas com sua `SKILL.md` (1.158 tokens), sem hook externo. Na comparação de compactação pura de terminal logo abaixo, medimos também o binário oficial do Caveman Engine (`trim-2`) e o RTK OSS diretamente.
-
----
-
-## Comparação de motores e ferramentas reais
+| Cenário | Sem PRUNE | PRUNE `v0.5` | **PRUNE `v0.6.0-beta`** | Economia vs Sem PRUNE |
+|---|---:|---:|---:|---:|
+| **`grande-clean`** (1.000 módulos, Git limpo) | 163.006,5 | 147.415,0 | **105.801,0** | **−35,1%** |
+| **`grande-staged`** (1.000 módulos staged) | 216.950,0 | 128.755,0 | **135.016,0** | **−37,8%** |
+| **`logs`** (3.000 linhas de progresso nos testes) | 107.178,0 | 114.992,5 | **89.556,5** | **−16,4%** |
+| **`node-spec`** (`node --test`, reporter `spec`) | 122.221,5 | 124.501,0 | **116.596,0** | **−4,6%** |
+| **Média dos 4 cenários** | **152.339,0** | **128.915,9** | **111.742,4** | **−26,6%** |
 
 ### Compactação em 7 ferramentas reais ([`benchmarks/engine-realworld.jsonl`](benchmarks/engine-realworld.jsonl))
 
@@ -168,15 +161,15 @@ Saída do terminal em `o200k_base` com `--format auto --keep-failure-log` (100% 
 | 120 testes Go (`-v`) | `go test -v ./...` | 2.571 | **249** | **−90,3%** | 7/7 | 72 tok |
 | **Total (7 cenários)** | — | **28.806** | **2.911** | **−89,9%** | **50/50** | — |
 
-### Motores locais: PRUNE vs Caveman Engine vs RTK OSS ([`benchmarks/engine.jsonl`](benchmarks/engine.jsonl))
+### Logs extensos e TAP ([`benchmarks/engine.jsonl`](benchmarks/engine.jsonl))
 
-| Cenário (`o200k_base`) | Sem filtro | PRUNE Engine | Caveman Engine | RTK OSS | Evidências preservadas |
-|---|---:|---:|---:|---:|---|
-| **TAP com 122 testes** | 6.224 | **1.003** (−83,9% vs Caveman) | 6.224 | 41 | **PRUNE 10/10** · Caveman 10/10 · RTK 3/10 |
-| **Logs intercalados `INFO` + `DEBUG`** (`MIXED`) | 21.538 | **100** (`auto`) / **115** (prefixo) | 139 (`trim-2`) | **56** | **3/3 em todos** |
-| **3.000 linhas de progresso** | 20.020 | **44** | 79 | 46 | **3/3 em todos** |
+| Cenário (`o200k_base`) | Saída bruta | PRUNE Engine | Redução | Evidências preservadas |
+|---|---:|---:|---:|---:|
+| **TAP com 122 testes** | 6.224 | **1.003** | **−83,9%** | **10/10** |
+| **Logs intercalados `INFO` + `DEBUG`** | 21.538 | **100** (`auto`) / **115** (prefixo) | **−99,5%** | **3/3** |
+| **3.000 linhas de progresso** | 20.020 | **44** | **−99,8%** | **3/3** |
 
-Veja todas as séries detalhadas (inclusive o histórico completo do hook automático e sessões anteriores) em [`benchmarks/engine.md`](benchmarks/engine.md).
+Veja todas as séries detalhadas (incluindo hook automático em TAP de 402 testes com **−47,1%** na sessão) em [`benchmarks/engine.md`](benchmarks/engine.md).
 
 ---
 
@@ -184,7 +177,7 @@ Veja todas as séries detalhadas (inclusive o histórico completo do hook autom�
 
 O PRUNE Engine (`1.0.0-beta.3`) cobre 4 capacidades no mesmo pacote zero-dependências:
 
-- **Compactação determinística *fail-closed* (`prune run` / `--format auto`):** reconhece **Node.js TAP**, **Node.js `spec`**, **`pytest`** (incl. `xdist`), **`vitest`/`jest`**, **`cargo test`**, **`go test -v`**, **`git status`** (longo/short/porcelain), **`git diff`** (omite lockfiles e `.min.*`/`.map` preservando código-fonte), **logs `INFO`/`DEBUG`/`TRACE` intercalados**, **builds (`Vite`, `Webpack`, `Docker` BuildKit, barras `\r`)** e **linters (`tsc`, `eslint`, `ruff`)**. Acima de 16 MiB ou em formato desconhecido, encaminha a saída original intacta.
+- **Compactação determinística *fail-closed* (`prune run` / `--format auto`):** reconhece **Node.js TAP**, **Node.js `spec`**, **`pytest`**, **`vitest`/`jest`**, **`cargo test`**, **`go test -v`**, **`git status`** (longo/short/porcelain), **`git diff`** (omite lockfiles e `.min.*`/`.map` preservando código-fonte), **logs `INFO`/`DEBUG`/`TRACE` intercalados**, **builds (`Vite`, `Webpack`, `Docker` BuildKit, barras `\r`)** e **linters (`tsc`, `eslint`, `ruff`)**. Acima de 16 MiB ou em formato desconhecido, encaminha a saída original intacta.
 - **Inspeção cirúrgica e logs privados `0600` (`prune inspect` / `--inspect`):** quando um comando falha e sua saída foi reduzida, o original fica em um arquivo temporário `0600` (limpeza automática após 24h) para consultas pontuais via `--match`, `--regex`, `--lines` e `--context`.
 - **Auditoria de arquivos de contexto (`prune audit` / `--audit`):** mede tokens de `AGENTS.md`, `CLAUDE.md`, `SKILL.md` e documentos de instruções, projeta o custo acumulado em **10 e 30 turnos**, e sinaliza seções pesadas, blocos de código extensos, parágrafos prolixos e linhas duplicadas — com saída humana ou `--json`.
 - **Proxy HTTP/SSE *cache-safe* (`prune proxy` / `--proxy`):** escuta em `127.0.0.1` por padrão, nunca registra chaves nem payloads, preserva o streaming SSE e compacta exclusivamente o último `tool_result` (Anthropic Messages, OpenAI Chat Completions e OpenAI Responses).
@@ -193,13 +186,13 @@ O PRUNE Engine (`1.0.0-beta.3`) cobre 4 capacidades no mesmo pacote zero-depend�
 
 Nas 18 medições originais da skill isolada ([`benchmarks/trials.jsonl`](benchmarks/trials.jsonl), `gpt-6.3-astra`, esforço médio, 2 execuções/célula):
 
-| Cenário | Controle | PRUNE `v0.4` | PRUNE `v0.5` |
+| Cenário | Sem PRUNE | PRUNE `v0.4` | PRUNE `v0.5` |
 |---|---:|---:|---:|
 | 1.000 módulos preparados para commit | 94.094 | 94.415,5 | **65.405** (−30,5%) |
 | 3.000 linhas de saída dos testes | 82.650 | **65.943** | 74.500,5 |
 | Os mesmos 1.000 módulos, com o Git limpo | **64.474** | 97.798,5 | 97.838,5 |
 
-A evolução da skill em `v0.6.0-beta` resolveu justamente a regressão histórica de `grande-clean`: agora, combinada com o hook, cai para **105.801,0 tokens (−35,1% vs controle)** no conjunto pareado mais recente.
+A evolução da skill em `v0.6.0-beta` resolveu a regressão histórica de `grande-clean`, caindo para **105.801,0 tokens (−35,1% vs sem PRUNE)** no conjunto pareado mais recente.
 
 **Experimentar na Mini Loja (funciona com qualquer agente de IA):**
 
@@ -217,7 +210,7 @@ Todo o repositório pode ser validado offline, sem acesso à internet e sem chav
 # 1. Suíte completa: Engine, hooks, instalador, auditoria, proxy e CLI unificada
 python3 -B -m unittest discover -s tests -v
 
-# 2. Integridade da SKILL.md (SHA-256), 18 medições de trials.jsonl e 32 sessões de turn-master-sessions.jsonl
+# 2. Integridade da SKILL.md (SHA-256), 18 medições de trials.jsonl e 24 sessões de turn-master-sessions.jsonl
 python3 -B benchmarks/verify.py
 
 # 3. Construção determinística do pacote de release do Engine
@@ -238,8 +231,7 @@ Documentação detalhada:
 ## Limitações
 
 - **Comandos compostos complexos no hook (*fail-closed*):** o hook suporta comandos isolados e cadeias simples com `&&`/`;` formadas apenas por comandos da lista permitida e leituras seguras (`pwd`, `ls`, `head`, `tail`, `wc`, `cat`). Qualquer comando com pipes (`|`), `||`, redirecionamentos (`>`, `<`), subshells (`$(...)`), aspas, globs ou variáveis passa intocado para nunca alterar a semântica do shell.
-- **Comparação ao vivo contra o Caveman:** nas 32 sessões ao vivo de [`turn-master-sessions.jsonl`](benchmarks/turn-master-sessions.jsonl), o braço `caveman` usou apenas a `SKILL.md` oficial (1.158 tokens), sem o binário de compressão em hook. A comparação direta de motores de compressão (incluindo Caveman `trim-2` e RTK) está separada em [`benchmarks/engine.jsonl`](benchmarks/engine.jsonl).
-- **Amostras pequenas (`n = 2` por célula):** os benchmarks de sessão completa usam 2 repetições por célula em cenários controlados e em um único harness de agente/modelo (`gpt-5.6-luna`). Eles comprovam a direção e a reprodutibilidade do ganho, mas não substituem medições no seu próprio repositório e provedor.
+- **Amostras pequenas (`n = 2` por célula):** os benchmarks de sessão completa usam 2 repetições por célula em cenários controlados (`gpt-5.6-luna`). Eles comprovam a direção e a reprodutibilidade do ganho, mas não substituem medições no seu próprio repositório e provedor.
 - **Saída entregue ao término do comando:** o Engine captura o processo completo antes de compactar e devolver o código de saída (comandos longos não exibem progresso linha a linha; saídas acima de 16 MiB são retransmitidas intactas). Para parsers que exigem TAP/JSON bruto, execute o comando diretamente ou leia o arquivo salvo via `--capture`.
 
 Encontrou um caso em que o PRUNE gera trabalho extra ou omite uma informação importante? [Abra uma issue](https://github.com/bieuzl/prune/issues/new) com um exemplo mínimo, o agente/modelo usado, o comando executado e o resultado esperado (remova credenciais e código privado antes de publicar).

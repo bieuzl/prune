@@ -30,21 +30,21 @@ for task in tasks:
         chars = mean(r["characters"] for r in group)
         print(f"{task:14} {version:8} {wins}/2  {cost:>10} tokens/fix  {chars:>9,.1f} chars/run")
 
-# 2. Verify 32 paired live sessions for v0.6.0-beta (turn-master-sessions.jsonl)
+# 2. Verify 24 paired live sessions for v0.6.0-beta (turn-master-sessions.jsonl)
 sessions = [
     json.loads(line)
     for line in (root / "turn-master-sessions.jsonl").read_text(encoding="utf-8").splitlines()
     if line.strip()
 ]
 cases = ("grande-clean", "grande-staged", "logs", "node-spec")
-arms = ("controle", "caveman", "v05", "turn-master")
+arms = ("controle", "v05", "turn-master")
 session_keys = {(c, a, n) for c in cases for a in arms for n in (1, 2)}
 if len(sessions) != len(session_keys) or {(r["case"], r["arm"], r["repeat"]) for r in sessions} != session_keys:
     raise ValueError("Missing, duplicated or unexpected session in turn-master-sessions.jsonl")
 if not all(r.get("verified") is True for r in sessions):
-    raise ValueError("Expected 32/32 verified sessions in turn-master-sessions.jsonl")
+    raise ValueError("Expected 24/24 verified sessions in turn-master-sessions.jsonl")
 
-print("\n=== Paired live sessions (turn-master-sessions.jsonl, 32 runs) ===")
+print("\n=== Paired live sessions (turn-master-sessions.jsonl, 24 runs) ===")
 for case in cases:
     ctrl_avg = mean(r["total_tokens"] for r in sessions if r["case"] == case and r["arm"] == "controle")
     for arm in arms:
