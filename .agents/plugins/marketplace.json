@@ -1,0 +1,20 @@
+{
+  "name": "prune",
+  "interface": {
+    "displayName": "PRUNE"
+  },
+  "plugins": [
+    {
+      "name": "prune-engine",
+      "source": {
+        "source": "local",
+        "path": "./plugins/prune-engine"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

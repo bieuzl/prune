@@ -8,11 +8,11 @@
 [![Tamanho da skill](https://img.shields.io/badge/SKILL.md-304_tokens-334155)](SKILL.md)
 [![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-23654c)](#como-instalar)
 
-[Como instalar](#como-instalar) · [Exemplos](#exemplos) · [Como funciona](#como-funciona) · [Resultados](#resultados) · [Próximos passos](#próximos-passos)
+[Como instalar](#como-instalar) · [PRUNE Engine](#prune-engine) · [Exemplos](#exemplos) · [Como funciona](#como-funciona) · [Resultados](#resultados) · [Próximos passos](#próximos-passos)
 
 </div>
 
-O PRUNE é uma skill para agentes de programação que cabe em um único arquivo Markdown. Ele orienta o agente a escolher quais arquivos ler, rastrear a origem de erros em código compartilhado e encerrar a tarefa assim que os testes confirmarem a correção.
+A skill do PRUNE para agentes de programação cabe em um único arquivo Markdown. Ele orienta o agente a escolher quais arquivos ler, rastrear a origem de erros em código compartilhado e encerrar a tarefa assim que os testes confirmarem a correção.
 
 Em um projeto com **1.000 módulos preparados para commit**, o Codex com PRUNE usou **30,5% menos tokens por correção verificada** que o Codex sozinho. As duas configurações passaram nos testes em ambas as tentativas. Com o mesmo projeto e o Git limpo, o Codex sozinho foi mais econômico. [Confira os resultados](#resultados).
 
@@ -35,6 +35,19 @@ Na raiz do projeto, execute o comando abaixo no Bash ou no Zsh. Ele instala a ve
 Se preferir, [baixe o ZIP](https://github.com/bieuzl/prune/releases/download/v0.5.0-beta/prune-v0.5.0-beta.zip) e extraia o arquivo `SKILL.md` para `.agents/skills/prune/`. Depois, abra uma nova sessão do Codex no projeto.
 
 O PRUNE funciona sem hooks, proxy ou processos em segundo plano. Você pode [ler todas as instruções](SKILL.md) antes de usar. Para desinstalar, remova o arquivo que você instalou.
+
+## PRUNE Engine
+
+O **PRUNE Engine** executa testes e compacta saídas repetitivas antes que cheguem ao Codex. Ele preserva o código de saída, os totais e os diagnósticos. Quando há uma falha e a saída foi reduzida, o plugin informa onde ficou o log integral.
+
+```sh
+codex plugin marketplace add bieuzl/prune --ref engine-beta-1
+codex plugin add prune-engine@prune
+```
+
+Abra uma nova sessão do Codex e use **`$prune-engine:prune-engine`** para executar testes com logs extensos. O plugin requer Python 3.10 ou superior. A [instalação da skill em arquivo único](#como-instalar) continua disponível. [Guia do Engine](docs/engine.md) · [Baixar a primeira beta pública](https://github.com/bieuzl/prune/releases/tag/engine-beta-1).
+
+Na suíte TAP com 122 testes, o PRUNE exibiu **1.003 tokens contra 6.224 do Caveman Engine**, com 10 de 10 evidências preservadas nos dois casos. A diferença de **83,9%** vale para a saída do terminal nesse cenário. [Método, resultados e limitações](benchmarks/engine.md).
 
 ## Exemplos
 
@@ -90,8 +103,8 @@ Somamos os tokens de entrada, inclusive os que vieram do cache, e os de saída d
 
 ## Próximos passos
 
-- Reduzir leituras extras em repositórios limpos e preservar o ganho com arquivos preparados para commit.
-- Detectar falhas distantes entre si em logs extensos e testar como o agente reage a saídas incompletas.
-- Repetir as comparações em mais projetos e publicar tanto os ganhos quanto as regressões.
+- **Reduzir o custo da sessão completa.** A compressão de logs foi comprovada. Os testes com um modelo leve também mostraram que chamadas extras podem consumir mais tokens do que a compressão economiza. A primeira beta simplifica a captura, e o impacto dessa mudança precisa ser medido em novas sessões.
+- **Expandir o reconhecimento de logs.** O modo automático cobre o TAP do Node e alguns contadores de progresso. Logs misturados com mensagens de depuração foram mais bem compactados por outras ferramentas na comparação.
+- **Aumentar a cobertura dos testes.** Repetir as comparações em projetos diferentes e medir tokens por correção verificada, taxa de aprovação, tempo e preservação dos diagnósticos. Também queremos reduzir leituras extras quando o Git está limpo.
 
 Encontrou um caso em que o PRUNE gera trabalho extra? [Abra uma issue](https://github.com/bieuzl/prune/issues/new) com um exemplo mínimo, o modelo usado, os testes executados e a quantidade de comandos. Remova credenciais e código privado antes de publicar.

@@ -1,0 +1,16 @@
+{
+  "name": "prune-engine",
+  "version": "1.0.0-beta.1",
+  "description": "Executa testes com saída compacta e preserva os detalhes no log original.",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "PRUNE Engine",
+    "shortDescription": "Reduz linhas repetitivas dos testes",
+    "longDescription": "Compacta saídas de teste no terminal e preserva diagnósticos, totais e o código de saída.",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ]
+  }
+}

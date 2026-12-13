@@ -1,0 +1,25 @@
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 3, "scenario": "logs", "tool": "original", "version": "unfiltered", "visible_bytes": 79945, "visible_tokens": 20020}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 3, "scenario": "logs", "tool": "prune", "version": "candidato à primeira beta pública do Engine", "visible_bytes": 142, "visible_tokens": 44}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 3, "markers_total": 3, "scenario": "logs", "tool": "caveman", "version": "bin-v5.1.0", "visible_bytes": 297, "visible_tokens": 79}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 3, "scenario": "logs", "tool": "rtk-oss", "version": "v1.3.0", "visible_bytes": 142, "visible_tokens": 46}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 3, "markers_total": 3, "scenario": "logs", "tool": "sqz", "version": "v2.2.0", "visible_bytes": 60257, "visible_tokens": 14967}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 3, "scenario": "ruido", "tool": "original", "version": "unfiltered", "visible_bytes": 103961, "visible_tokens": 29024}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 3, "scenario": "ruido", "tool": "prune", "version": "candidato à primeira beta pública do Engine", "visible_bytes": 295, "visible_tokens": 88}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 3, "markers_total": 3, "scenario": "ruido", "tool": "caveman", "version": "bin-v5.1.0", "visible_bytes": 391, "visible_tokens": 111}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 3, "scenario": "ruido", "tool": "rtk-oss", "version": "v1.3.0", "visible_bytes": 146, "visible_tokens": 49}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 3, "markers_total": 3, "scenario": "ruido", "tool": "sqz", "version": "v2.2.0", "visible_bytes": 58538, "visible_tokens": 16642}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 4, "markers_total": 4, "scenario": "mini-loja", "tool": "original", "version": "unfiltered", "visible_bytes": 5640, "visible_tokens": 1931}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 4, "markers_total": 4, "scenario": "mini-loja", "tool": "prune", "version": "candidato à primeira beta pública do Engine", "visible_bytes": 5151, "visible_tokens": 1746}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 4, "markers_total": 4, "scenario": "mini-loja", "tool": "caveman", "version": "bin-v5.1.0", "visible_bytes": 5640, "visible_tokens": 1931}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 1, "markers_total": 4, "scenario": "mini-loja", "tool": "rtk-oss", "version": "v1.3.0", "visible_bytes": 102, "visible_tokens": 41}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 1, "markers_total": 4, "scenario": "mini-loja", "tool": "sqz", "version": "v2.2.0", "visible_bytes": 2664, "visible_tokens": 979}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 10, "markers_total": 10, "scenario": "tap-suite", "tool": "original", "version": "unfiltered", "visible_bytes": 18395, "visible_tokens": 6224}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 10, "markers_total": 10, "scenario": "tap-suite", "tool": "prune", "version": "candidato à primeira beta pública do Engine", "visible_bytes": 3004, "visible_tokens": 1003}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 10, "markers_total": 10, "scenario": "tap-suite", "tool": "caveman", "version": "bin-v5.1.0", "visible_bytes": 18395, "visible_tokens": 6224}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 10, "scenario": "tap-suite", "tool": "rtk-oss", "version": "v1.3.0", "visible_bytes": 102, "visible_tokens": 41}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 4, "markers_total": 10, "scenario": "tap-suite", "tool": "sqz", "version": "v2.2.0", "visible_bytes": 8467, "visible_tokens": 3026}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 3, "scenario": "mixed", "tool": "original", "version": "unfiltered", "visible_bytes": 79460, "visible_tokens": 21538}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 3, "scenario": "mixed", "tool": "prune", "version": "candidato à primeira beta pública do Engine", "visible_bytes": 1990, "visible_tokens": 532}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 3, "markers_total": 3, "scenario": "mixed", "tool": "caveman", "version": "bin-v5.1.0", "visible_bytes": 508, "visible_tokens": 139}
+{"exit": 1, "exit_represents_test": true, "markers_retained": 3, "markers_total": 3, "scenario": "mixed", "tool": "rtk-oss", "version": "v1.3.0", "visible_bytes": 194, "visible_tokens": 56}
+{"exit": 0, "exit_represents_test": false, "markers_retained": 3, "markers_total": 3, "scenario": "mixed", "tool": "sqz", "version": "v2.2.0", "visible_bytes": 41667, "visible_tokens": 11530}
