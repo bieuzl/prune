@@ -9,7 +9,6 @@
 [![SKILL.md](https://img.shields.io/badge/SKILL.md-304_tokens-334155)](SKILL.md)
 [![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-23654c)](#instalação)
 [![Agentes](https://img.shields.io/badge/agentes-Codex_%C2%B7_Claude_Code_%C2%B7_Gemini_CLI_%C2%B7_OpenCode-1e293b)](#hooks-multi-agente)
-[![Site](https://img.shields.io/badge/site-bieuzl.github.io%2Fprune-23654c)](https://bieuzl.github.io/prune/)
 [![CI](https://github.com/bieuzl/prune/actions/workflows/ci.yml/badge.svg)](https://github.com/bieuzl/prune/actions/workflows/ci.yml)
 
 [Instalação](#instalação) · [PRUNE Engine](#prune-engine) · [Hooks multi-agente](#hooks-multi-agente) · [Resultados](#resultados) · [Comparação](#comparação) · [Verificação](#verificação) · [Limitações](#limitações)
