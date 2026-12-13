@@ -8,7 +8,7 @@ import re
 import stat
 import time
 
-from .formats import GIT_FLAGS_WITH_ARG
+from .formats import git_subcommand
 
 BYTES_PER_TOKEN = 4
 SAFE_TOOL_NAME = re.compile(r"^[a-z0-9._-]{1,32}$")
@@ -47,19 +47,8 @@ def detect_tool(command):
     if exe.endswith(".exe"):
         exe = exe[:-4]
     if exe == "git":
-        index = 1
-        while index < len(command):
-            arg = str(command[index])
-            if arg in GIT_FLAGS_WITH_ARG:
-                index += 2
-                continue
-            if arg.startswith("-"):
-                index += 1
-                continue
-            if arg in ("status", "diff"):
-                return f"git {arg}"
-            return "git"
-        return "git"
+        sub = git_subcommand(command)
+        return f"git {sub}" if sub in ("status", "diff") else "git"
     if exe == "node":
         if len(command) >= 2 and str(command[1]) == "--test":
             return "node --test"

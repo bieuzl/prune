@@ -95,7 +95,6 @@ def check_installed_cli(plugin, workspace):
         b"INFO processing 99", *noteworthy.splitlines(),
     ]
 
-
     for status in (1, 0):
         with tempfile.TemporaryDirectory(dir=workspace) as log_dir:
             command = cli + ["--format", "auto", "--keep-failure-log", "--", sys.executable, "-c",

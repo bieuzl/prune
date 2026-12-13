@@ -1,4 +1,4 @@
-"""Multi-agent hook (PreToolUse / BeforeTool) for a curated whitelist of standalone test, git, and linter commands."""
+"""Multi-agent hook (PreToolUse / BeforeTool) for a curated whitelist of standalone and safe compound test, git, and linter commands."""
 
 import json
 from pathlib import Path
@@ -11,6 +11,12 @@ ENGINE = Path(__file__).resolve().parents[1] / "prune.py"
 # Bare words only. Shell operators, quotes, globs, expansions, comments,
 # control characters, and unknown syntax stay with the original command.
 WORDS = re.compile(r"[A-Za-z0-9._/=^~:,-]+(?:[ \t]+[A-Za-z0-9._/=^~:,-]+)*")
+COMPOUND_CHARS = re.compile(r"[A-Za-z0-9._/=^~:,\t &;-]+")
+
+POSITIVE_INT = re.compile(r"[1-9][0-9]*")
+DASH_COUNT = re.compile(r"-[1-9][0-9]*")
+WC_FLAGS = frozenset({"-l", "-c", "-w"})
+LS_FLAGS = frozenset({"-la", "-al", "-l", "-a", "-1"})
 
 SCRIPT = re.compile(r"(?:\./)?(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:cjs|mjs|js)")
 TEST_NAME = re.compile(r"(?:test(?:s|[-_.][A-Za-z0-9_.-]+)?|[A-Za-z0-9_.-]+\.(?:test|spec))\.(?:cjs|mjs|js)")
@@ -106,12 +112,10 @@ def _is_safe_git_ref_atom(atom):
 
 
 def _is_safe_git_ref(token):
-    if "..." in token:
-        parts = token.split("...")
-        return len(parts) == 2 and all(_is_safe_git_ref_atom(part) for part in parts)
-    if ".." in token:
-        parts = token.split("..")
-        return len(parts) == 2 and all(_is_safe_git_ref_atom(part) for part in parts)
+    for sep in ("...", ".."):
+        if sep in token:
+            parts = token.split(sep)
+            return len(parts) == 2 and all(_is_safe_git_ref_atom(part) for part in parts)
     return _is_safe_git_ref_atom(token)
 
 
@@ -381,6 +385,126 @@ def test_arguments(command):
     return None
 
 
+def _match_head_tail(args):
+    index = 0
+    if args and args[0] == "-n":
+        if len(args) < 2 or not POSITIVE_INT.fullmatch(args[1]):
+            return False
+        index = 2
+    elif args and DASH_COUNT.fullmatch(args[0]):
+        index = 1
+    files = args[index:]
+    return bool(files) and all(_is_safe_rel_path(arg, allow_dot=False, allow_trailing_slash=False) for arg in files)
+
+
+def _match_companion(command):
+    command = command.strip(" \t")
+    if not WORDS.fullmatch(command):
+        return None
+    argv = command.split()
+    head = argv[0]
+    args = argv[1:]
+    if head == "pwd":
+        return argv if not args else None
+    if head == "cat":
+        ok = bool(args) and all(_is_safe_rel_path(arg, allow_dot=False, allow_trailing_slash=False) for arg in args)
+        return argv if ok else None
+    if head in ("head", "tail"):
+        return argv if _match_head_tail(args) else None
+    if head == "wc":
+        index = 0
+        while index < len(args) and args[index] in WC_FLAGS:
+            index += 1
+        files = args[index:]
+        ok = bool(files) and all(_is_safe_rel_path(arg, allow_dot=False, allow_trailing_slash=False) for arg in files)
+        return argv if ok else None
+    if head == "ls":
+        index = 0
+        while index < len(args) and args[index] in LS_FLAGS:
+            index += 1
+        paths = args[index:]
+        ok = all(_is_safe_rel_path(arg, allow_dot=True, allow_trailing_slash=True) for arg in paths)
+        return argv if ok else None
+    return None
+
+
+def _wrap_argv(argv):
+    return shlex.join([sys.executable, "-B", str(ENGINE), "--format", "auto", "--keep-failure-log", "--", *argv])
+
+
+def _split_compound(command):
+    if not command or not COMPOUND_CHARS.fullmatch(command):
+        return None
+    text = command.strip(" \t")
+    if not text:
+        return None
+    segments = []
+    separators = []
+    buf = []
+    index = 0
+    length = len(text)
+    while index < length:
+        ch = text[index]
+        if ch == ";":
+            seg = "".join(buf).strip(" \t")
+            if not seg:
+                return None
+            segments.append(seg)
+            separators.append(";")
+            buf = []
+            index += 1
+        elif ch == "&":
+            if index + 1 >= length or text[index + 1] != "&":
+                return None
+            if index + 2 < length and text[index + 2] == "&":
+                return None
+            seg = "".join(buf).strip(" \t")
+            if not seg:
+                return None
+            segments.append(seg)
+            separators.append("&&")
+            buf = []
+            index += 2
+        else:
+            buf.append(ch)
+            index += 1
+    seg = "".join(buf).strip(" \t")
+    if not seg:
+        return None
+    segments.append(seg)
+    return segments, separators
+
+
+def rewrite_command(command):
+    if "&" not in command and ";" not in command:
+        argv = test_arguments(command)
+        return _wrap_argv(argv) if argv else None
+    parsed = _split_compound(command)
+    if parsed is None:
+        return None
+    segments, separators = parsed
+    rebuilt = []
+    wrapped_count = 0
+    for seg in segments:
+        argv = test_arguments(seg)
+        if argv is not None:
+            rebuilt.append(_wrap_argv(argv))
+            wrapped_count += 1
+            continue
+        companion = _match_companion(seg)
+        if companion is not None:
+            rebuilt.append(shlex.join(companion))
+            continue
+        return None
+    if wrapped_count == 0:
+        return None
+    parts = [rebuilt[0]]
+    for sep, item in zip(separators, rebuilt[1:]):
+        parts.append("; " if sep == ";" else " && ")
+        parts.append(item)
+    return "".join(parts)
+
+
 def replacement(event):
     if not isinstance(event, dict):
         return None
@@ -397,10 +521,11 @@ def replacement(event):
         return None
     if is_pre_tool_use and arguments.get("sandbox_permissions") not in (None, "use_default"):
         return None
-    argv = test_arguments(arguments["command"])
-    if not argv or not ENGINE.is_file():
+    if not ENGINE.is_file():
         return None
-    wrapped = shlex.join([sys.executable, "-B", str(ENGINE), "--format", "auto", "--keep-failure-log", "--", *argv])
+    wrapped = rewrite_command(arguments["command"])
+    if not wrapped:
+        return None
     if is_gemini_before:
         return {
             "decision": "allow",

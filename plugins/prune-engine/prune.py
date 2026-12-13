@@ -1,4 +1,4 @@
-"""Execute a command and compact its combined output, inspect logs, or report local stats."""
+"""Execute a command and compact its combined output, inspect logs, audit context files, run a cache-safe proxy, or report local stats."""
 
 import argparse
 from collections import deque
@@ -15,6 +15,9 @@ import sys
 import tempfile
 import time
 
+from engine.audit import audit_paths, format_audit_json, format_audit_report
+from engine.formats import _strip_eol
+from engine.proxy import DEFAULT_HOST, DEFAULT_PORT, create_proxy_server
 from engine.reduce import compact_auto, compact_progress, compact_tap
 from engine.stats import format_stats, load_stats, record_run, reset_stats
 
@@ -132,11 +135,7 @@ def parse_line_range(spec):
 
 
 def _decode_line(raw):
-    if raw.endswith(b"\r\n"):
-        raw = raw[:-2]
-    elif raw.endswith(b"\n"):
-        raw = raw[:-1]
-    return raw.decode("utf-8", errors="replace")
+    return _strip_eol(raw).decode("utf-8", errors="replace")
 
 
 def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=None, max_lines=None):
@@ -155,6 +154,20 @@ def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=N
         os.close(fd)
         raise
 
+    emitted = 0
+    capped = False
+    last_emitted = 0
+
+    def emit(lineno, text):
+        nonlocal emitted, capped, last_emitted
+        if emitted < cap:
+            print(f"{lineno}: {text}")
+            emitted += 1
+            last_emitted = lineno
+            return True
+        capped = True
+        return False
+
     with os.fdopen(fd, "rb") as stream:
         if match is None and line_range is None:
             first_lines = []
@@ -167,33 +180,19 @@ def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=N
                 last_lines.append((lineno, raw))
 
             print(f"[prune] {path.name}: {total} lines, {size_bytes} bytes")
-            emitted = 0
-            capped = False
             if total <= 40:
                 rows = first_lines + [(n, _decode_line(r)) for n, r in last_lines if n > 20]
                 for lineno, text in rows:
-                    if emitted < cap:
-                        print(f"{lineno}: {text}")
-                        emitted += 1
-                    else:
-                        capped = True
+                    if not emit(lineno, text):
                         break
             else:
                 for lineno, text in first_lines:
-                    if emitted < cap:
-                        print(f"{lineno}: {text}")
-                        emitted += 1
-                    else:
-                        capped = True
+                    if not emit(lineno, text):
                         break
                 if not capped:
                     print(f"[prune] ... ({total - 40} lines omitted) ...")
                     for lineno, raw in last_lines:
-                        if emitted < cap:
-                            print(f"{lineno}: {_decode_line(raw)}")
-                            emitted += 1
-                        else:
-                            capped = True
+                        if not emit(lineno, _decode_line(raw)):
                             break
             if capped:
                 print(f"[prune] output capped at {cap} lines (total lines: {total})")
@@ -207,10 +206,7 @@ def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=N
                 matcher = lambda text: needle in text.lower()
             before = deque(maxlen=ctx)
             after_remaining = 0
-            last_emitted = 0
-            emitted = 0
             matches = 0
-            capped = False
             total = 0
             for lineno, raw in enumerate(stream, 1):
                 total = lineno
@@ -223,28 +219,13 @@ def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=N
                     matches += 1
                     for b_no, b_text in before:
                         if b_no > last_emitted:
-                            if emitted < cap:
-                                print(f"{b_no}: {b_text}")
-                                emitted += 1
-                                last_emitted = b_no
-                            else:
-                                capped = True
+                            emit(b_no, b_text)
                     before.clear()
                     if lineno > last_emitted:
-                        if emitted < cap:
-                            print(f"{lineno}: {text}")
-                            emitted += 1
-                            last_emitted = lineno
-                        else:
-                            capped = True
+                        emit(lineno, text)
                     after_remaining = ctx
                 elif after_remaining > 0:
-                    if emitted < cap:
-                        print(f"{lineno}: {text}")
-                        emitted += 1
-                        last_emitted = lineno
-                    else:
-                        capped = True
+                    emit(lineno, text)
                     after_remaining -= 1
                 elif ctx > 0:
                     before.append((lineno, text))
@@ -255,18 +236,12 @@ def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=N
             return 0
 
         start, end = line_range
-        emitted = 0
-        capped = False
         total = 0
         for lineno, raw in enumerate(stream, 1):
             total = lineno
             if lineno < start or (end is not None and lineno > end):
                 continue
-            if emitted < cap:
-                print(f"{lineno}: {_decode_line(raw)}")
-                emitted += 1
-            else:
-                capped = True
+            emit(lineno, _decode_line(raw))
         if capped:
             print(f"[prune] output capped at {cap} lines (total lines: {total})")
         return 0
@@ -301,6 +276,39 @@ def main(argv=None):
     stats_group.add_argument("--stats-json", action="store_true", help="show offline local compression stats as JSON")
     stats_group.add_argument("--stats-reset", action="store_true", help="remove the offline local stats file")
 
+    audit_group = parser.add_argument_group("context file audit")
+    audit_group.add_argument(
+        "--audit", nargs="+", type=Path, metavar="PATH",
+        help="audit one or more Markdown context files (AGENTS.md, CLAUDE.md, SKILL.md)",
+    )
+    audit_group.add_argument("--audit-json", action="store_true", help="output --audit report as JSON")
+
+    proxy_group = parser.add_argument_group("cache-safe proxy")
+    proxy_group.add_argument(
+        "--proxy", action="store_true",
+        help="run the local cache-safe HTTP/SSE proxy for turn-boundary tool output compaction",
+    )
+    proxy_group.add_argument(
+        "--proxy-upstream", metavar="URL",
+        help="upstream API base URL for --proxy (e.g., https://api.anthropic.com)",
+    )
+    proxy_group.add_argument(
+        "--proxy-host", metavar="HOST",
+        help=f"bind host for --proxy (default: {DEFAULT_HOST})",
+    )
+    proxy_group.add_argument(
+        "--proxy-port", type=int, metavar="PORT",
+        help=f"bind port for --proxy, 0..65535 (default: {DEFAULT_PORT})",
+    )
+    proxy_group.add_argument(
+        "--proxy-save-captures", action="store_true",
+        help="save private 0600 captures for compacted proxy tool outputs",
+    )
+    proxy_group.add_argument(
+        "--proxy-allow-non-loopback", action="store_true",
+        help="explicitly allow --proxy to bind to a non-loopback address",
+    )
+
     parser.add_argument("command", nargs=argparse.REMAINDER, help="program and arguments after --")
     options = parser.parse_args(argv)
 
@@ -311,7 +319,16 @@ def main(argv=None):
         options.context is not None,
         options.max_lines is not None,
     ))
+    has_proxy_opts = any((
+        options.proxy_upstream is not None,
+        options.proxy_host is not None,
+        options.proxy_port is not None,
+        options.proxy_save_captures,
+        options.proxy_allow_non_loopback,
+    ))
     stats_mode = options.stats or options.stats_json or options.stats_reset
+    audit_mode = options.audit is not None
+    proxy_mode = options.proxy
     run_opts_used = any((
         bool(options.command),
         options.capture is not None,
@@ -325,8 +342,19 @@ def main(argv=None):
         parser.error("--match, --regex, --lines, --context, and --max-lines require --inspect")
     if options.regex and options.match is None:
         parser.error("--regex requires --match")
+    if options.audit_json and not audit_mode:
+        parser.error("--audit-json requires --audit")
+    if has_proxy_opts and not proxy_mode:
+        parser.error(
+            "--proxy-upstream, --proxy-host, --proxy-port, --proxy-save-captures, "
+            "and --proxy-allow-non-loopback require --proxy"
+        )
     if options.inspect is not None and stats_mode:
         parser.error("--inspect cannot be combined with --stats options")
+    if audit_mode and (options.inspect is not None or stats_mode or proxy_mode):
+        parser.error("--audit cannot be combined with --inspect, --stats, or --proxy options")
+    if proxy_mode and (options.inspect is not None or stats_mode):
+        parser.error("--proxy cannot be combined with --inspect, --stats, or --audit options")
 
     if options.inspect is not None:
         if run_opts_used:
@@ -375,6 +403,58 @@ def main(argv=None):
         except OSError as error:
             print(f"prune: {error}", file=sys.stderr)
             return 126
+
+    if audit_mode:
+        if run_opts_used:
+            parser.error("--audit cannot be combined with command execution or compaction options")
+        try:
+            report = audit_paths(options.audit)
+            if options.audit_json:
+                sys.stdout.write(format_audit_json(report))
+            else:
+                sys.stdout.write(format_audit_report(report))
+            return 0
+        except FileNotFoundError as error:
+            print(f"prune: {error}", file=sys.stderr)
+            return 127
+        except (OSError, ValueError) as error:
+            print(f"prune: {error}", file=sys.stderr)
+            return 126
+
+    if proxy_mode:
+        if run_opts_used:
+            parser.error("--proxy cannot be combined with command execution or compaction options")
+        if not options.proxy_upstream:
+            parser.error("--proxy requires --proxy-upstream")
+        host = DEFAULT_HOST if options.proxy_host is None else options.proxy_host
+        port = DEFAULT_PORT if options.proxy_port is None else options.proxy_port
+        try:
+            server = create_proxy_server(
+                host=host,
+                port=port,
+                upstream=options.proxy_upstream,
+                save_captures=options.proxy_save_captures,
+                allow_non_loopback=options.proxy_allow_non_loopback,
+            )
+        except ValueError as error:
+            parser.error(str(error))
+        except OSError as error:
+            print(f"prune: {error}", file=sys.stderr)
+            return 126
+        bound_host, bound_port = server.server_address[:2]
+        display_host = f"[{bound_host}]" if ":" in str(bound_host) else str(bound_host)
+        print(
+            f"[prune] cache-safe proxy listening on http://{display_host}:{bound_port} -> {options.proxy_upstream}",
+            file=sys.stderr,
+            flush=True,
+        )
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.server_close()
+        return 0
 
     if not options.command or options.command[0] != "--" or len(options.command) < 2:
         parser.error("expected -- followed by a program and its arguments")

@@ -3,8 +3,10 @@
 import re
 
 from .formats import (
+    LINE_RE,
     POTENTIAL_DIAGNOSTIC,
-    _strip_eol,
+    _clean_line,
+    _line_ending,
     compact_build_output,
     compact_cargo_test,
     compact_cr_progress,
@@ -18,7 +20,6 @@ from .formats import (
     compact_pytest,
     is_git_status_command,
     is_recognized_git_output,
-    strip_ansi,
 )
 
 TAP_HEADERS = (b"TAP version 13\n", b"TAP version 13\r\n")
@@ -134,7 +135,7 @@ def summarize_numbered_runs(data, records, *, minimum, label, match_groups=()):
 
 
 def _is_interleaved_debug(raw):
-    clean = strip_ansi(_strip_eol(raw))
+    clean = _clean_line(raw)
     return (
         (clean.startswith(b"DEBUG ") or clean.startswith(b"TRACE "))
         and not POTENTIAL_DIAGNOSTIC.search(clean)
@@ -153,7 +154,7 @@ def compact_progress(data, prefix):
     def finish_run():
         nonlocal first, last, count, debug_count
         if count >= 4:
-            ending = b"\r\n" if first.endswith(b"\r\n") else b"\n"
+            ending = _line_ending(first)
             omitted = count - 2
             if debug_count:
                 notice = f"[prune] {omitted} progress lines and {debug_count} debug lines omitted".encode()
@@ -171,7 +172,7 @@ def compact_progress(data, prefix):
         buffered.clear()
 
     # Split on LF only. Other control bytes belong to the original line.
-    for line in re.finditer(rb"[^\n]*\n|[^\n]+\Z", data):
+    for line in LINE_RE.finditer(data):
         value = line.group()
         if value.startswith(prefix) and not POTENTIAL_DIAGNOSTIC.search(value):
             if not count:

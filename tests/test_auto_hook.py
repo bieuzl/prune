@@ -116,13 +116,55 @@ class AutoHook(unittest.TestCase):
         rejected = (
             # Shell metacharacters, operators, quotes, expansions, env vars
             "node --test | head",
+            "node --test || git status",
             "node test.cjs > out",
             "node test.cjs < in",
-            "node --test; git status",
             "node --test && echo ok",
+            "node --test; rm -rf tmp",
+            "node --test && mv a b",
+            "node --test; cp a b",
+            "find . -exec rm {} + && git status",
+            "sed -i s/a/b/ f && git status",
             "node --test &",
+            "node --test & git status",
+            "node --test &&& git status",
+            "node --test;; git status",
+            "node --test;",
+            "; git status",
+            "node --test && ",
+            "&& git status",
+            "node --test ; && git status",
+            "node --test\ngit status",
             "node --test\necho ok",
             "node --test\recho ok",
+            "cat TAREFA.md && pwd",
+            "ls -la; pwd",
+            "cat TAREFA.md",
+            "cat ../secret && git status",
+            "cat /etc/passwd; git status",
+            "cat ~/secret && git status",
+            "cat a=b && git status",
+            "FOO=1 cat a.txt && git status",
+            "cat && git status",
+            "head -n 10 && git status",
+            "head -n 0 a.txt && git status",
+            "head -0 a.txt && git status",
+            "head -n 10 /etc/passwd; git status",
+            "tail -f app.log && git status",
+            "tail -n +1 app.log && git status",
+            "wc -l && git status",
+            "wc -L a.txt && git status",
+            "ls -R && git status",
+            "ls .. && git status",
+            "ls /tmp && git status",
+            "pwd -P && git status",
+            "cat *.js && git status",
+            "cat a?.js && git status",
+            "cat 'a.txt' && git status",
+            'cat "a.txt" && git status',
+            "cat $(pwd) && git status",
+            "cat `pwd` && git status",
+            "cat a.txt # comment; git status",
             "node 'some test.cjs'",
             'node "some test.cjs"',
             "FOO=1 node test.js",
@@ -228,6 +270,90 @@ class AutoHook(unittest.TestCase):
         self.assertIsNone(replacement(event("pytest", run_in_background=True)))
         self.assertIsNone(replacement({**event("node --test"), "tool_name": "Web"}))
         self.assertIsNone(replacement({"tool_input": ["node test.cjs"]}))
+
+    def test_safe_compound_command_rewriting_and_idempotency(self):
+        prefix = shlex.join([
+            sys.executable, "-B", str(HOOK.parents[1] / "prune.py"),
+            "--format", "auto", "--keep-failure-log", "--",
+        ])
+        cases = (
+            (
+                "node --test; git status",
+                f"{prefix} node --test; {prefix} git status",
+            ),
+            (
+                "git status --short && node --test price.test.cjs",
+                f"{prefix} git status --short && {prefix} node --test price.test.cjs",
+            ),
+            (
+                "cat TAREFA.md; git status --short",
+                f"cat TAREFA.md; {prefix} git status --short",
+            ),
+            (
+                "head -n 120 integration/summary.cjs && git diff --stat",
+                f"head -n 120 integration/summary.cjs && {prefix} git diff --stat",
+            ),
+            (
+                "head -40 TAREFA.md && tail -n 20 integration/test.cjs; git status --short",
+                f"head -40 TAREFA.md && tail -n 20 integration/test.cjs; {prefix} git status --short",
+            ),
+            (
+                "tail -15 integration/summary.cjs && wc -l -w integration/summary.cjs && git diff --check",
+                f"tail -15 integration/summary.cjs && wc -l -w integration/summary.cjs && {prefix} git diff --check",
+            ),
+            (
+                "ls -la integration/ && pwd; git status --short",
+                f"ls -la integration/ && pwd; {prefix} git status --short",
+            ),
+            (
+                "ls && pytest -q tests/",
+                f"ls && {prefix} pytest -q tests/",
+            ),
+            (
+                "git diff -- integration/summary.cjs; git status --short -- integration/summary.cjs",
+                f"{prefix} git diff -- integration/summary.cjs; {prefix} git status --short -- integration/summary.cjs",
+            ),
+        )
+        for command, expected in cases:
+            with self.subTest(command=command):
+                original = event(command, workdir="/project")
+                response = replacement(original)["hookSpecificOutput"]
+                self.assertEqual(response["permissionDecision"], "allow")
+                updated = response["updatedInput"]
+                self.assertEqual(updated["workdir"], "/project")
+                self.assertEqual(updated["command"], expected)
+                self.assertIsNone(replacement(event(updated["command"])))
+
+                g_response = replacement(gemini_event(command, directory="/project"))
+                self.assertEqual(g_response["decision"], "allow")
+                g_updated = g_response["hookSpecificOutput"]["tool_input"]
+                self.assertEqual(g_updated["command"], expected)
+                self.assertIsNone(replacement(gemini_event(g_updated["command"])))
+
+    @unittest.skipUnless(shutil.which("node"), "Node required for integration")
+    def test_rewritten_compound_command_preserves_short_circuit_and_compaction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            (cwd / "note.txt").write_text("hello-note\n", encoding="utf-8")
+            (cwd / "test.cjs").write_text(
+                "for (let n = 0; n < 40; n++) console.log('INFO processing', n);\n"
+                "console.error('FAIL boom'); process.exitCode = 2;\n",
+                encoding="utf-8",
+            )
+            env = os.environ | {"TMPDIR": tmp, "TEMP": tmp, "TMP": tmp}
+            # '&&' stops after failing first segment and never prints note.txt
+            and_cmd = replacement(event("node test.cjs && cat note.txt"))["hookSpecificOutput"]["updatedInput"]["command"]
+            and_run = sp.run(["/bin/sh", "-c", and_cmd], cwd=cwd, capture_output=True, text=True, env=env)
+            self.assertEqual(and_run.returncode, 2)
+            self.assertIn("38 progress lines omitted", and_run.stdout)
+            self.assertNotIn("hello-note", and_run.stdout)
+
+            # ';' runs second segment even after failing first segment
+            semi_cmd = replacement(event("node test.cjs; cat note.txt"))["hookSpecificOutput"]["updatedInput"]["command"]
+            semi_run = sp.run(["/bin/sh", "-c", semi_cmd], cwd=cwd, capture_output=True, text=True, env=env)
+            self.assertEqual(semi_run.returncode, 0)
+            self.assertIn("38 progress lines omitted", semi_run.stdout)
+            self.assertIn("hello-note", semi_run.stdout)
 
     def test_hook_process_stdout_is_reserved_for_valid_rewrites(self):
         for data in (b"{}", b"{bad", json.dumps(event("git push")).encode(), json.dumps(event("ls -la")).encode()):

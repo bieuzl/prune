@@ -285,13 +285,11 @@ class InstallerTests(unittest.TestCase):
             self.assertTrue((project / ".opencode/plugins/prune.js").is_file())
 
     def test_packaged_zip_permissions_and_end_to_end_install(self):
-        # Ensure the packaged release ZIP is built and deterministic
+        # Ensure the current version's release ZIP is built and deterministic
+        manifest = json.loads((ROOT / "plugins/prune-engine/.codex-plugin/plugin.json").read_text(encoding="utf-8"))
         pkg_run = sp.run([sys.executable, "-B", str(PACKAGE_PY)], capture_output=True, text=True)
         self.assertEqual(pkg_run.returncode, 0, pkg_run.stderr)
-        plugin_meta = json.loads(
-            (ROOT / "plugins" / "prune-engine" / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8")
-        )
-        zip_path = ROOT / "dist" / f"prune-engine-v{plugin_meta['version']}.zip"
+        zip_path = ROOT / "dist" / f"prune-engine-v{manifest['version']}.zip"
         self.assertTrue(zip_path.is_file())
 
         with ZipFile(zip_path) as archive:

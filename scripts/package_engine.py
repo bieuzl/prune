@@ -1,4 +1,4 @@
-"""Build the deterministic Codex marketplace ZIP from reviewed source paths."""
+"""Build the deterministic PRUNE Engine release ZIP from reviewed source paths."""
 
 from hashlib import sha256
 from io import BytesIO
@@ -11,7 +11,10 @@ PLUGIN = Path("plugins/prune-engine")
 FILES = (
     Path(".agents/plugins/marketplace.json"),
     PLUGIN / ".codex-plugin" / "plugin.json",
+    PLUGIN / "cli.py",
+    PLUGIN / "engine" / "audit.py",
     PLUGIN / "engine" / "formats.py",
+    PLUGIN / "engine" / "proxy.py",
     PLUGIN / "engine" / "reduce.py",
     PLUGIN / "engine" / "stats.py",
     PLUGIN / "hooks" / "auto_test.py",

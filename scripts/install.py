@@ -62,15 +62,6 @@ def _read_regular_bytes(path: Path) -> bytes:
         return stream.read()
 
 
-def _skill_source_path() -> Path:
-    for candidate in (ROOT_SKILL, PLUGIN_SKILL):
-        if candidate.is_symlink():
-            raise InstallError(f"Refusing symlink skill source: {candidate}")
-        if candidate.is_file():
-            return candidate
-    raise InstallError(f"PRUNE SKILL.md not found under {ROOT}")
-
-
 def _known_skill_contents() -> tuple[bytes, ...]:
     seen: list[bytes] = []
     for candidate in (ROOT_SKILL, PLUGIN_SKILL):
@@ -105,8 +96,8 @@ def build_plan(
     skill_index: dict[Path, int] = {}
 
     if include_skill:
-        active_skill = _read_regular_bytes(_skill_source_path())
         known_skills = _known_skill_contents()
+        active_skill = known_skills[0]
         for name in selected:
             rel_path = SKILL_TARGETS[name]
             if rel_path in skill_index:
@@ -171,7 +162,6 @@ def _check_path_safety(project_root: Path, rel_path: Path) -> Path:
             st = os.lstat(current)
         except FileNotFoundError:
             # Remaining components do not exist yet; safe.
-            current = project_root / rel_path
             break
         if stat.S_ISLNK(st.st_mode):
             raise InstallError(f"Refusing symlink path: {current}")

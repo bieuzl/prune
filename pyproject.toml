@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prune-engine"
+version = "1.0.0b3"
+description = "Zero-dependency CLI output compactor, log inspector, context-file auditor, and cache-safe LLM proxy."
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["cli", "tokens", "llm", "agents", "proxy", "audit", "testing"]
+
+[project.scripts]
+prune = "cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "plugins/prune-engine"}
+py-modules = ["cli", "prune"]
+packages = ["engine", "hooks"]

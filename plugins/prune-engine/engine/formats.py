@@ -130,8 +130,6 @@ BUILDKIT_FINAL_BODY = re.compile(rb"^(?:naming to\b|writing image\b)")
 
 DOCKER_CLASSIC_STEP = re.compile(rb"(?m)^Step \d+/\d+ : ")
 DOCKER_CLASSIC_CACHE = re.compile(rb"(?m)^[ \t]*---> Using cache[ \t]*\r?$")
-DOCKER_CLASSIC_STEP_LINE = re.compile(rb"^Step \d+/\d+ : ")
-DOCKER_CLASSIC_CACHE_LINE = re.compile(rb"^[ \t]*---> Using cache[ \t]*$")
 DOCKER_CLASSIC_LAYER_LINE = re.compile(rb"^[ \t]*---> [0-9a-f]{10,64}[ \t]*$")
 
 TSC_ERROR_LINE = re.compile(
@@ -158,6 +156,10 @@ def _strip_eol(raw):
     if raw.endswith(b"\n"):
         return raw[:-1]
     return raw
+
+
+def _clean_line(raw):
+    return strip_ansi(_strip_eol(raw))
 
 
 def _line_ending(raw):
@@ -218,7 +220,7 @@ def compact_node_spec(data):
     items = []
     in_failures = False
     for raw in _split_lines(data):
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         if NODE_SPEC_FAILURES.match(clean):
             in_failures = True
         key = None
@@ -247,7 +249,7 @@ def compact_pytest(data):
     items = []
     in_tests = False
     for raw in _split_lines(data):
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         if PYTEST_HEADER.match(clean):
             in_tests = True
             items.append((raw, None, None))
@@ -274,7 +276,7 @@ def compact_jest_vitest(data):
 
     items = []
     for raw in _split_lines(data):
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         key = None
         if not POTENTIAL_DIAGNOSTIC.search(clean):
             match = JEST_PASS.match(clean)
@@ -299,7 +301,7 @@ def compact_cargo_test(data):
 
     items = []
     for raw in _split_lines(data):
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         key = b"cargo" if CARGO_PASS.match(clean) and not POTENTIAL_DIAGNOSTIC.search(clean) else None
         items.append((raw, key, None))
     reduced = _collapse_item_runs(items, minimum=4)
@@ -315,7 +317,7 @@ def compact_go_test(data):
         return data
 
     lines = _split_lines(data)
-    cleaned = [strip_ansi(_strip_eol(raw)) for raw in lines]
+    cleaned = [_clean_line(raw) for raw in lines]
     items = []
     index = 0
     total = len(lines)
@@ -345,24 +347,29 @@ def compact_go_test(data):
     return reduced if reduced is not None else data
 
 
-def is_git_status_command(command):
-    """Return True when command argv invokes `git status`."""
+def git_subcommand(command):
+    """Return the git subcommand name when command argv invokes git, else None."""
     if not command:
-        return False
-    executable = os.path.basename(command[0]).lower()
+        return None
+    executable = os.path.basename(str(command[0])).lower()
     if executable not in ("git", "git.exe"):
-        return False
+        return None
     index = 1
     while index < len(command):
-        arg = command[index]
+        arg = str(command[index])
         if arg in GIT_FLAGS_WITH_ARG:
             index += 2
             continue
         if arg.startswith("-"):
             index += 1
             continue
-        return arg == "status"
-    return False
+        return arg
+    return None
+
+
+def is_git_status_command(command):
+    """Return True when command argv invokes `git status`."""
+    return git_subcommand(command) == "status"
 
 
 def _top_dir(raw_path):
@@ -385,17 +392,21 @@ def _git_status_notice(omitted):
     return f"[prune] {len(omitted)} lines omitted (top dirs: {summary})".encode()
 
 
+def _has_git_long_marker(data):
+    return (
+        b"On branch " in data
+        or b"HEAD detached " in data
+        or b"Not currently on any branch." in data
+    )
+
+
 def _is_git_status_long(stripped):
     return bool(GIT_LONG_HEADER.search(stripped) and GIT_LONG_SECTIONS.search(stripped))
 
 
 def compact_git_status(data, *, is_git_status=False):
     """Compact long contiguous blocks of normal git status lines."""
-    has_long_marker = (
-        b"On branch " in data
-        or b"HEAD detached " in data
-        or b"Not currently on any branch." in data
-    )
+    has_long_marker = _has_git_long_marker(data)
     if not has_long_marker and not is_git_status:
         return data
 
@@ -404,7 +415,7 @@ def compact_git_status(data, *, is_git_status=False):
         items = []
         section = None
         for raw in _split_lines(data):
-            clean = strip_ansi(_strip_eol(raw))
+            clean = _clean_line(raw)
             if clean in GIT_COLLAPSIBLE_SECTIONS:
                 section = clean
                 items.append((raw, None, None))
@@ -440,7 +451,7 @@ def compact_git_status(data, *, is_git_status=False):
 
     items = []
     for raw in _split_lines(data):
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         match = GIT_SHORT_LINE.match(clean)
         if (
             match
@@ -479,7 +490,7 @@ def compact_git_diff(data):
     current_body = []
 
     for raw in _split_lines(data):
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         header_match = DIFF_GIT_HEADER.match(clean)
         if header_match:
             if current_header is not None:
@@ -523,13 +534,7 @@ def is_recognized_git_output(data, *, is_git_status=False):
         return True
     if is_git_status:
         return True
-    if (
-        b"On branch " in data
-        or b"HEAD detached " in data
-        or b"Not currently on any branch." in data
-    ) and _is_git_status_long(strip_ansi(data)):
-        return True
-    return False
+    return _has_git_long_marker(data) and _is_git_status_long(strip_ansi(data))
 
 
 def compact_cr_progress(data):
@@ -567,7 +572,7 @@ def compact_interleaved_logs(data):
     info_count = 0
     debug_count = 0
     for raw in _split_lines(data):
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         match = INTERLEAVED_LOG_LINE.match(clean)
         if match and not POTENTIAL_DIAGNOSTIC.search(clean):
             if match["level"] == b"INFO":
@@ -589,6 +594,10 @@ def compact_interleaved_logs(data):
     return reduced if reduced is not None else data
 
 
+def _build_notice(omitted):
+    return f"[prune] {len(omitted)} build lines omitted".encode()
+
+
 def _compact_asset_table(data):
     """Collapse long contiguous Vite or Webpack asset emission tables."""
     has_vite_hint = b"gzip:" in data or b"built in " in data or b"modules transformed" in data or b"building for " in data
@@ -599,7 +608,7 @@ def _compact_asset_table(data):
     vite_context = has_vite_hint and bool(VITE_MARKER.search(stripped))
     items = []
     for raw in _split_lines(data):
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         key = None
         if not POTENTIAL_DIAGNOSTIC.search(clean):
             if VITE_ASSET_GZIP.match(clean) or (vite_context and VITE_ASSET_PLAIN.match(clean)):
@@ -612,7 +621,7 @@ def _compact_asset_table(data):
         minimum=16,
         keep_head=4,
         keep_tail=2,
-        notice_fn=lambda omitted: f"[prune] {len(omitted)} build lines omitted".encode(),
+        notice_fn=_build_notice,
     )
     return reduced if reduced is not None else data
 
@@ -627,7 +636,7 @@ def _compact_docker_build(data):
     stripped = strip_ansi(data)
     if has_buildkit and BUILDKIT_PROGRESS_MARKER.search(stripped):
         lines = _split_lines(data)
-        cleaned = [strip_ansi(_strip_eol(raw)) for raw in lines]
+        cleaned = [_clean_line(raw) for raw in lines]
         step_done_or_cached = set()
         step_tainted = set()
         for clean in cleaned:
@@ -665,28 +674,28 @@ def _compact_docker_build(data):
             minimum=12,
             keep_head=2,
             keep_tail=1,
-            notice_fn=lambda omitted: f"[prune] {len(omitted)} build lines omitted".encode(),
+            notice_fn=_build_notice,
         )
         return reduced if reduced is not None else data
 
     if has_classic and DOCKER_CLASSIC_STEP.search(stripped) and DOCKER_CLASSIC_CACHE.search(stripped):
         lines = _split_lines(data)
-        cleaned = [strip_ansi(_strip_eol(raw)) for raw in lines]
+        cleaned = [_clean_line(raw) for raw in lines]
         total = len(lines)
         items = []
         index = 0
         while index < total:
             clean = cleaned[index]
-            if DOCKER_CLASSIC_STEP_LINE.match(clean) and not POTENTIAL_DIAGNOSTIC.search(clean):
+            if DOCKER_CLASSIC_STEP.match(clean) and not POTENTIAL_DIAGNOSTIC.search(clean):
                 look = index + 1
                 pure_cache = False
                 all_cache_or_layer = True
-                while look < total and not DOCKER_CLASSIC_STEP_LINE.match(cleaned[look]):
+                while look < total and not DOCKER_CLASSIC_STEP.match(cleaned[look]):
                     sub = cleaned[look]
                     if POTENTIAL_DIAGNOSTIC.search(sub):
                         all_cache_or_layer = False
                         break
-                    if DOCKER_CLASSIC_CACHE_LINE.match(sub):
+                    if DOCKER_CLASSIC_CACHE.match(sub):
                         pure_cache = True
                         look += 1
                     elif DOCKER_CLASSIC_LAYER_LINE.match(sub):
@@ -700,7 +709,7 @@ def _compact_docker_build(data):
                     index = look
                     continue
             if (
-                (DOCKER_CLASSIC_CACHE_LINE.match(clean) or DOCKER_CLASSIC_LAYER_LINE.match(clean))
+                (DOCKER_CLASSIC_CACHE.match(clean) or DOCKER_CLASSIC_LAYER_LINE.match(clean))
                 and not POTENTIAL_DIAGNOSTIC.search(clean)
             ):
                 items.append((lines[index], b"docker-classic", None))
@@ -712,7 +721,7 @@ def _compact_docker_build(data):
             minimum=12,
             keep_head=2,
             keep_tail=1,
-            notice_fn=lambda omitted: f"[prune] {len(omitted)} build lines omitted".encode(),
+            notice_fn=_build_notice,
         )
         return reduced if reduced is not None else data
 
@@ -738,14 +747,14 @@ def _compact_tsc(data):
     total = len(lines)
     while index < total:
         raw = lines[index]
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         match = TSC_ERROR_LINE.match(clean)
         if match:
             code = match["code"]
             chunk = [raw]
             index += 1
             while index < total:
-                next_clean = strip_ansi(_strip_eol(lines[index]))
+                next_clean = _clean_line(lines[index])
                 if (
                     next_clean.startswith(b"  ")
                     and not TSC_ERROR_LINE.match(next_clean)
@@ -793,7 +802,7 @@ def _compact_eslint(data):
         return data
     items = []
     for raw in _split_lines(data):
-        clean = strip_ansi(_strip_eol(raw))
+        clean = _clean_line(raw)
         key = b"eslint-warn" if ESLINT_WARNING_LINE.match(clean) else None
         items.append((raw, key, None))
     reduced = _collapse_item_runs(
