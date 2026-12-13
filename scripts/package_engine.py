@@ -11,9 +11,16 @@ PLUGIN = Path("plugins/prune-engine")
 FILES = (
     Path(".agents/plugins/marketplace.json"),
     PLUGIN / ".codex-plugin" / "plugin.json",
+    PLUGIN / "engine" / "formats.py",
     PLUGIN / "engine" / "reduce.py",
+    PLUGIN / "engine" / "stats.py",
+    PLUGIN / "hooks" / "auto_test.py",
     PLUGIN / "prune.py",
     PLUGIN / "skills" / "prune-engine" / "SKILL.md",
+    Path("SKILL.md"),
+    Path("scripts/configure_auto.py"),
+    Path("scripts/install.py"),
+    Path("scripts/install.sh"),
 )
 
 
@@ -26,7 +33,8 @@ def build():
                 raise ValueError(f"Invalid package source: {path}")
             info = ZipInfo(path.as_posix())
             info.create_system = 3
-            info.external_attr = 0o100644 << 16
+            mode = 0o100755 if path.suffix == ".sh" else 0o100644
+            info.external_attr = mode << 16
             archive.writestr(info, source.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
     with ZipFile(stream) as archive:
         assert archive.namelist() == [path.as_posix() for path in FILES]

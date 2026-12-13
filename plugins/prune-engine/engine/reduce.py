@@ -2,6 +2,25 @@
 
 import re
 
+from .formats import (
+    POTENTIAL_DIAGNOSTIC,
+    _strip_eol,
+    compact_build_output,
+    compact_cargo_test,
+    compact_cr_progress,
+    compact_git_diff,
+    compact_git_status,
+    compact_go_test,
+    compact_interleaved_logs,
+    compact_jest_vitest,
+    compact_linter,
+    compact_node_spec,
+    compact_pytest,
+    is_git_status_command,
+    is_recognized_git_output,
+    strip_ansi,
+)
+
 TAP_HEADERS = (b"TAP version 13\n", b"TAP version 13\r\n")
 NODE_TAP_FOOTER = re.compile(
     rb"(?m)^1\.\.\d+\r?\n# tests \d+\r?\n# suites \d+\r?\n"
@@ -18,11 +37,6 @@ SIMPLE_PASS = re.compile(
 NUMBERED_PROGRESS = re.compile(
     rb"(?m)^(?P<prefix>INFO (?:processing|prepared fixture) )"
     rb"(?P<number>0|[1-9][0-9]{0,8})(?P<newline>\r?\n)"
-)
-POTENTIAL_DIAGNOSTIC = re.compile(
-    rb"\b(?:err(?:or)?s?|fail(?:ed|ure|ures)?|warn(?:ing)?s?|fatal|panic|"
-    rb"exception|traceback|assertion|not ok|summary|total)\b",
-    re.IGNORECASE,
 )
 
 
@@ -43,12 +57,37 @@ def is_simple_pass(match):
     return match["heading"] in (None, name) and not POTENTIAL_DIAGNOSTIC.search(name)
 
 
-def compact_auto(data):
-    """Recognize native TAP or strictly numbered progress without guessing a prefix."""
+def compact_auto(data, *, command=None):
+    """Recognize native test/git/linter/build/log formats or strictly numbered progress without guessing."""
     if data.startswith(TAP_HEADERS):
         return compact_tap(data, summarize_passes=True)
+    for reducer in (
+        compact_node_spec,
+        compact_pytest,
+        compact_jest_vitest,
+        compact_cargo_test,
+        compact_go_test,
+    ):
+        reduced = reducer(data)
+        if reduced is not data:
+            return reduced
+    git_status = is_git_status_command(command)
+    if is_recognized_git_output(data, is_git_status=git_status):
+        reduced = compact_git_status(data, is_git_status=git_status)
+        if reduced is not data:
+            return reduced
+        return compact_git_diff(data)
+    work = compact_cr_progress(data)
+    for reducer in (
+        compact_linter,
+        compact_build_output,
+        compact_interleaved_logs,
+    ):
+        reduced = reducer(work)
+        if reduced is not work:
+            return reduced
     return summarize_numbered_runs(
-        data, NUMBERED_PROGRESS.finditer(data), minimum=16, label="[prune] {count} progress lines",
+        work, NUMBERED_PROGRESS.finditer(work), minimum=16, label="[prune] {count} progress lines",
         match_groups=("prefix", "newline"),
     )
 
@@ -94,34 +133,64 @@ def summarize_numbered_runs(data, records, *, minimum, label, match_groups=()):
     return b"".join(parts)
 
 
+def _is_interleaved_debug(raw):
+    clean = strip_ansi(_strip_eol(raw))
+    return (
+        (clean.startswith(b"DEBUG ") or clean.startswith(b"TRACE "))
+        and not POTENTIAL_DIAGNOSTIC.search(clean)
+    )
+
+
 def compact_progress(data, prefix):
-    """Shorten adjacent runs of known progress lines, keeping their boundaries."""
+    """Shorten adjacent runs of known progress lines, folding interleaved DEBUG/TRACE lines."""
     result = []
     first = last = b""
     count = 0
+    debug_count = 0
+    pending_debug = []
+    buffered = []
 
     def finish_run():
+        nonlocal first, last, count, debug_count
         if count >= 4:
             ending = b"\r\n" if first.endswith(b"\r\n") else b"\n"
-            result.extend((first, f"[prune] {count - 2} progress lines omitted".encode() + ending, last))
+            omitted = count - 2
+            if debug_count:
+                notice = f"[prune] {omitted} progress lines and {debug_count} debug lines omitted".encode()
+            else:
+                notice = f"[prune] {omitted} progress lines omitted".encode()
+            result.extend((first, notice + ending, last))
+            if pending_debug:
+                result.extend(pending_debug)
         elif count:
-            result.extend(short_run)
+            result.extend(buffered)
+        first = last = b""
+        count = 0
+        debug_count = 0
+        pending_debug.clear()
+        buffered.clear()
 
-    short_run = []
     # Split on LF only. Other control bytes belong to the original line.
     for line in re.finditer(rb"[^\n]*\n|[^\n]+\Z", data):
         value = line.group()
         if value.startswith(prefix) and not POTENTIAL_DIAGNOSTIC.search(value):
             if not count:
                 first = value
+            elif pending_debug:
+                debug_count += len(pending_debug)
+                pending_debug.clear()
             count += 1
             last = value
-            if count <= 3:
-                short_run.append(value)
+            if count < 4:
+                buffered.append(value)
+            elif buffered:
+                buffered.clear()
+        elif count and _is_interleaved_debug(value):
+            pending_debug.append(value)
+            if count < 4:
+                buffered.append(value)
         else:
             finish_run()
-            count = 0
-            short_run.clear()
             result.append(value)
     finish_run()
     return b"".join(result)

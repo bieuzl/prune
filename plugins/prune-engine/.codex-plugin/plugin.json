@@ -1,12 +1,12 @@
 {
   "name": "prune-engine",
-  "version": "1.0.0-beta.1",
-  "description": "Executa testes com saída compacta e preserva os detalhes no log original.",
+  "version": "1.0.0-beta.2",
+  "description": "Compacta saídas extensas de testes, Git, builds e linters com hooks multi-agente, preservando diagnósticos, totais e o código de saída.",
   "skills": "./skills/",
   "interface": {
     "displayName": "PRUNE Engine",
-    "shortDescription": "Reduz linhas repetitivas dos testes",
-    "longDescription": "Compacta saídas de teste no terminal e preserva diagnósticos, totais e o código de saída.",
+    "shortDescription": "Reduz ruído de testes, Git, builds e linters",
+    "longDescription": "Compacta saídas repetitivas de testes, Git, builds e linters no terminal e via hooks automáticos multi-agente, preservando diagnósticos, totais, o código de saída e o log integral em falhas.",
     "category": "Productivity",
     "capabilities": [
       "Read",
