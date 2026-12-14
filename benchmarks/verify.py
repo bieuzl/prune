@@ -86,7 +86,7 @@ if len(heavy) != len(heavy_keys) or {(r["arm"], r["repeat"]) for r in heavy} != 
 if not all(r.get("verified") is True for r in heavy):
     raise ValueError("Expected 4/4 verified sessions in ledger-heavy.jsonl")
 
-print("\n=== Heavy multi-module benchmark (ledger-heavy.jsonl, 4 runs) ===")
+print("\n=== Heavy multi-module benchmark — Codex (ledger-heavy.jsonl, 4 runs) ===")
 heavy_ctrl = mean(r["total_tokens"] for r in heavy if r["arm"] == "controle")
 for arm in heavy_arms:
     group = [r for r in heavy if r["arm"] == arm]
@@ -98,4 +98,29 @@ for arm in heavy_arms:
     print(
         f"{arm:12} 2/2  {tot:>9,.1f} tok ({delta:+5.1f}%)  "
         f"{unc:>8,.1f} uncached+out  {cmds:4.2f} cmds  {sec:5.2f}s"
+    )
+
+# 4. Verify heavy multi-module stress benchmark on Antigravity (ledger-heavy-agy.jsonl, 4 runs)
+heavy_agy = [
+    json.loads(line)
+    for line in (root / "ledger-heavy-agy.jsonl").read_text(encoding="utf-8").splitlines()
+    if line.strip()
+]
+if len(heavy_agy) != len(heavy_keys) or {(r["arm"], r["repeat"]) for r in heavy_agy} != heavy_keys:
+    raise ValueError("Missing, duplicated or unexpected session in ledger-heavy-agy.jsonl")
+if not all(r.get("verified") is True for r in heavy_agy):
+    raise ValueError("Expected 4/4 verified sessions in ledger-heavy-agy.jsonl")
+
+print("\n=== Heavy multi-module benchmark — Antigravity / Gemini 4 Neon High (ledger-heavy-agy.jsonl, 4 runs) ===")
+agy_ctrl = mean(r["total_tokens"] for r in heavy_agy if r["arm"] == "controle")
+for arm in heavy_arms:
+    group = [r for r in heavy_agy if r["arm"] == arm]
+    tot = mean(r["total_tokens"] for r in group)
+    unc = mean(r["uncached_plus_output"] for r in group)
+    tools = mean(r["tool_calls"] for r in group)
+    sec = mean(r["seconds"] for r in group)
+    delta = (tot - agy_ctrl) / agy_ctrl * 100
+    print(
+        f"{arm:12} 2/2  {tot:>9,.1f} tok ({delta:+5.1f}%)  "
+        f"{unc:>8,.1f} uncached+out  {tools:4.1f} tools  {sec:5.2f}s"
     )

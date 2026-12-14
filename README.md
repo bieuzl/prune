@@ -4,18 +4,18 @@
 
 **Menos contexto desperdiçado. Mais inteligência em qualquer agente de IA.**
 
-[![Release](https://img.shields.io/badge/Release-v0.6.0-23654c)](https://github.com/bieuzl/prune/releases/tag/v0.6.0)
-[![Engine](https://img.shields.io/badge/Engine-1.0.0-0f766e)](https://github.com/bieuzl/prune/releases/tag/v0.6.0)
+[![Release](https://img.shields.io/badge/Release-v0.6.1-23654c)](https://github.com/bieuzl/prune/releases/tag/v0.6.1)
+[![Engine](https://img.shields.io/badge/Engine-1.0.0-0f766e)](https://github.com/bieuzl/prune/releases/tag/v0.6.1)
 [![SKILL.md](https://img.shields.io/badge/SKILL.md-566_tokens-334155)](SKILL.md)
 [![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-23654c)](#4-formas-de-usar-com-qualquer-ia)
-[![Compatibilidade](https://img.shields.io/badge/IA-Claude_%C2%B7_Codex_%C2%B7_Gemini_%C2%B7_OpenCode_%C2%B7_Cursor_%C2%B7_API-0f766e)](#4-formas-de-usar-com-qualquer-ia)
+[![Compatibilidade](https://img.shields.io/badge/IA-Antigravity_%C2%B7_Claude_%C2%B7_Codex_%C2%B7_Gemini_%C2%B7_OpenCode_%C2%B7_API-0f766e)](#4-formas-de-usar-com-qualquer-ia)
 [![CI](https://github.com/bieuzl/prune/actions/workflows/ci.yml/badge.svg)](https://github.com/bieuzl/prune/actions/workflows/ci.yml)
 
 [Como usar](#4-formas-de-usar-com-qualquer-ia) · [Resultados reais](#resultados-reais) · [Evolução](#evolução-das-versões) · [Recursos](#motor-auditoria-e-proxy) · [Verificação](#verificação) · [Limitações](#limitações)
 
 </div>
 
-O **PRUNE** (`v0.6.0` · Engine `1.0.0`) reduz o consumo real de tokens em **qualquer IA ou agente de programação** — **Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Windsurf, Cline, GitHub Copilot, Aider** ou clientes diretos de **API Anthropic / OpenAI** — mantendo **100% dos diagnósticos, totais e códigos de saída** e **zero dependências externas** (apenas Python 3.10+ stdlib).
+O **PRUNE** (`v0.6.1` · Engine `1.0.0`) reduz o consumo real de tokens em **qualquer IA ou agente de programação** — **Google Antigravity (`agy`), Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Windsurf, Cline, GitHub Copilot, Aider** ou clientes diretos de **API Anthropic / OpenAI** — mantendo **100% dos diagnósticos, totais e códigos de saída** e **zero dependências externas** (apenas Python 3.10+ stdlib).
 
 Cada turno extra de terminal reenvia todo o prefixo da conversa (~15k–30k tokens). O PRUNE combina **orçamento explícito de turnos e anti-dump (`SKILL.md`, 566 tokens)** com **compactação determinística *fail-closed*** via hooks, CLI unificada e proxy HTTP *cache-safe*.
 
@@ -27,8 +27,8 @@ Use apenas uma camada ou combine todas — são independentes, offline e sem tel
 
 | Camada | O que resolve | Onde funciona | Instalação rápida |
 |---|---|---|---|
-| **1. Skill universal** (`SKILL.md`, 566 tok) | Corta turnos extras, leituras repetidas e despejos de terminal | Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Windsurf, Cline, Copilot, Aider ou qualquer prompt de sistema | 1 arquivo (`curl` ou ZIP) |
-| **2. Hooks multi-agente** (`auto_test.py`) | Compacta automaticamente testes, Git, builds e linters (isolados e cadeias seguras `&&`/`;`) | Claude Code, Codex CLI, Gemini CLI e OpenCode | `./scripts/install.sh <projeto> --agent all` |
+| **1. Skill universal** (`SKILL.md`, 566 tok) | Corta turnos extras, leituras repetidas e despejos de terminal | Antigravity, Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Windsurf, Cline, Copilot, Aider ou qualquer prompt de sistema | 1 arquivo (`curl` ou ZIP) |
+| **2. Hooks multi-agente** (`auto_test.py`) | Compacta automaticamente testes, Git, builds e linters (isolados e cadeias seguras `&&`/`;`) | Antigravity (`agy`), Claude Code, Codex CLI, Gemini CLI e OpenCode | `./scripts/install.sh <projeto> --agent all` |
 | **3. CLI unificada** (`prune`) | Executa comandos compactados, inspeciona logs `0600`, audita `AGENTS.md`/`CLAUDE.md` e exibe stats offline | Qualquer terminal, CI, Aider, Cursor/Windsurf | `pip install --no-deps -e .` ou `python3 -B plugins/prune-engine/cli.py` |
 | **4. Proxy HTTP *cache-safe*** (`prune proxy`) | Compacta apenas o `tool_result` mais recente sem quebrar o Prompt Cache | Qualquer cliente/SDK **Anthropic** (`/v1/messages`) ou **OpenAI** (`/v1/chat/completions`, `/v1/responses`) | `prune proxy --upstream https://api.anthropic.com` |
 
@@ -36,7 +36,7 @@ Use apenas uma camada ou combine todas — são independentes, offline e sem tel
 
 Funciona em qualquer agente que leia instruções em Markdown:
 - **Claude Code:** `.claude/skills/prune/SKILL.md` (ou incorpore em `CLAUDE.md`)
-- **Codex CLI, OpenCode, Cursor, Windsurf, GitHub Copilot:** `.agents/skills/prune/SKILL.md`
+- **Antigravity (`agy`), Codex CLI, OpenCode, Cursor, Windsurf, GitHub Copilot:** `.agents/skills/prune/SKILL.md`
 - **Gemini CLI:** `.gemini/skills/prune/SKILL.md`
 - **Cline, Aider ou qualquer chat/API:** cole [`SKILL.md`](SKILL.md) nas regras do projeto ou no system prompt
 
@@ -49,29 +49,29 @@ Na raiz do projeto (troque `dir` conforme o agente):
   mkdir -p "$dir"
   tmp=$(mktemp "$dir/.download.XXXXXX")
   trap 'rm -f "$tmp"' EXIT
-  curl -fsSL https://raw.githubusercontent.com/bieuzl/prune/v0.6.0/SKILL.md -o "$tmp"
+  curl -fsSL https://raw.githubusercontent.com/bieuzl/prune/v0.6.1/SKILL.md -o "$tmp"
   ln "$tmp" "$dir/SKILL.md"
 )
 ```
 
-Ou baixe [`prune-v0.6.0.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0/prune-v0.6.0.zip) e extraia `SKILL.md` na pasta de skills do seu agente.
+Ou baixe [`prune-v0.6.1.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.1/prune-v0.6.1.zip) e extraia `SKILL.md` na pasta de skills do seu agente.
 
 ### 2 · Hooks automáticos multi-agente
 
-Baixe e extraia [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0/prune-engine.zip) (ou clone este repositório) e execute o instalador único:
+Baixe e extraia [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.1/prune-engine.zip) (ou clone este repositório) e execute o instalador único:
 
 ```sh
 # Simule sem alterar arquivos
 ./scripts/install.sh /caminho/do/projeto --agent all --dry-run
 
-# Instale skill + hook automático (claude | codex | gemini | opencode | all)
+# Instale skill + hook automático (antigravity | claude | codex | gemini | opencode | all)
 ./scripts/install.sh /caminho/do/projeto --agent all
 
 # Desinstale com segurança (preserva arquivos editados pelo usuário)
 ./scripts/install.sh /caminho/do/projeto --agent all --uninstall
 ```
 
-No Codex CLI também é possível instalar via marketplace: `codex plugin marketplace add bieuzl/prune --ref v0.6.0 && codex plugin add prune-engine@prune`. [Guia completo dos hooks](docs/hooks.md).
+No Codex CLI também é possível instalar via marketplace: `codex plugin marketplace add bieuzl/prune --ref v0.6.1 && codex plugin add prune-engine@prune`. [Guia completo dos hooks](docs/hooks.md).
 
 ### 3 · CLI unificada (`prune`)
 
@@ -115,16 +115,27 @@ Para APIs OpenAI, use `--upstream https://api.openai.com --port 8788` e `OPENAI_
 
 Todos os números abaixo vêm de arquivos JSONL públicos auditáveis offline via `python3 -B benchmarks/verify.py`, medindo exclusivamente o PRUNE frente ao agente sem PRUNE e à saída bruta do terminal.
 
-### 1. Projeto pesado multi-módulo (`benchmarks/ledger-heavy.jsonl`)
+### 1. Projeto pesado multi-módulo em dois agentes e dois modelos
 
-Backend realista com **10 módulos interdependentes**, **600 arquivos *staged*** no Git, `package-lock.json` modificado no `git diff`, **259 testes reais** com **8 falhas distantes em 3 arquivos**, **3 bugs cruzados** (alocação/desconto zero, vazamento de estado FX dependente de ordem e reconciliação divergente entre API e CSV) e verificador independente com **541 asserções** nas duas ordens de execução (`gpt-6.2-sol`, esforço médio, `n=2` por braço):
+Backend realista com **10 módulos interdependentes**, **600 arquivos *staged*** no Git, `package-lock.json` modificado no `git diff`, **259 testes reais** com **8 falhas distantes em 3 arquivos**, **3 bugs cruzados** e verificador independente com **541 asserções** nas duas ordens de execução (`n=2` por braço em cada agente):
+
+#### A · Codex CLI (`gpt-6.2-sol`, esforço médio — [`benchmarks/ledger-heavy.jsonl`](benchmarks/ledger-heavy.jsonl))
 
 | Configuração | Tokens totais/acerto | Economia vs Sem PRUNE | Sem cache + saída | Comandos | Saída (chars) | Tempo médio | Aprovação (541 asserts) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Sem PRUNE (controle) | 338.904 | — | 38.808 | 14,50 | 136.208 | 81,9 s | 2/2 |
-| **PRUNE `v0.6.0` (566 tok + hook)** | **145.753** | **−57,0%** | **28.633 (−26,2%)** | **4,50 (−69,0%)** | **55.631 (−59,2%)** | **56,7 s (−30,9%)** | **2/2** |
+| **PRUNE (566 tok + hook)** | **145.753** | **−57,0%** | **28.633 (−26,2%)** | **4,50 (−69,0%)** | **55.631 (−59,2%)** | **56,7 s (−30,9%)** | **2/2** |
 
-*Consistência por repetição:* Sem PRUNE gastou `342.815` e `334.993` tokens (`14` e `15` comandos); **PRUNE `v0.6.0`** gastou `123.799` e `167.707` tokens (`4` e `5` comandos), editando exatamente os 3 arquivos corretos em ambas as rodadas.
+*Repetições:* Sem PRUNE gastou `342.815` e `334.993` tokens (`14` e `15` comandos); **PRUNE** gastou `123.799` e `167.707` tokens (`4` e `5` comandos), editando exatamente os 3 arquivos corretos em ambas as rodadas.
+
+#### B · Google Antigravity (`agy` · `gemini-4-neon-high` — [`benchmarks/ledger-heavy-agy.jsonl`](benchmarks/ledger-heavy-agy.jsonl))
+
+| Configuração | Tokens totais/acerto | Economia vs Sem PRUNE | Sem cache + saída | Chamadas de tool | Tempo médio | Aprovação (541 asserts) |
+|---|---:|---:|---:|---:|---:|---:|
+| Sem PRUNE (controle) | 376.774 | — | 65.490 | 25,5 | 101,1 s | 2/2 |
+| **PRUNE (566 tok + hook `agy`)** | **186.036** | **−50,6%** | **53.843 (−17,8%)** | **13,0 (−49,0%)** | **81,3 s (−19,6%)** | **2/2** |
+
+*Repetições:* Sem PRUNE gastou `370.313` e `383.235` tokens (`23` e `28` tool calls); **PRUNE** gastou `185.764` e `186.309` tokens (`12` e `14` tool calls — variação de apenas `0,3%` entre rodadas, com 0 quebra de prompt cache e os 3 arquivos corretos alterados).
 
 ### 2. Quatro cenários ao vivo: Sem PRUNE vs `v0.5` vs `v0.6.0` (`benchmarks/turn-master-sessions.jsonl`)
 
@@ -172,7 +183,8 @@ Oito sessões pareadas usando a mesma skill, mudando apenas a ativação do hook
 | **`v0.4.0-beta`** | 295 tok | Diagnóstico de causa raiz, chamadores compartilhados e coordenação | −20,2% em logs extensos ([`trials.jsonl`](benchmarks/trials.jsonl)); ainda sofria regressão em repos com Git limpo |
 | **`v0.5.0-beta`** | 304 tok | Leitura agrupada de arquivos pequenos e limite em listagens/`git status` | −30,5% com 1.000 módulos *staged* ([`trials.jsonl`](benchmarks/trials.jsonl)) |
 | **`engine-beta-1` / `beta-2`** | 304 tok + Engine | Motor Python stdlib, redutores reais, hooks multi-agente, `--inspect` e `--stats` | −89,9% em 7 ferramentas (50/50 evidências) e −47,1% em TAP via hook ([`engine-auto.jsonl`](benchmarks/engine-auto.jsonl)) |
-| **`v0.6.0` (atual · Engine `1.0.0`)** | **566 tok + Engine** | Orçamento explícito de turnos na `SKILL.md`, cadeias seguras `&&`/`;`, CLI `prune`, `prune audit`, `prune proxy` *cache-safe* e endurecimento de segurança | **−57,0%** no projeto pesado (`gpt-6.2-sol`, 541 asserções) e **−26,6%** na média dos 4 cenários (invertendo `grande-clean` para **−35,1%**) |
+| **`v0.6.0` (Engine `1.0.0`)** | 566 tok + Engine | Orçamento explícito de turnos na `SKILL.md`, cadeias seguras `&&`/`;`, CLI `prune`, `prune audit`, `prune proxy` *cache-safe* e endurecimento de segurança | **−57,0%** no projeto pesado (`gpt-6.2-sol`, 541 asserções) e **−26,6%** na média dos 4 cenários (invertendo `grande-clean` para **−35,1%**) |
+| **`v0.6.1` (atual · Engine `1.0.0`)** | **566 tok + Engine** | Suporte nativo ao hook `PreToolUse` do **Google Antigravity (`agy`)** no `auto_test.py`, `configure_auto.py` e instalador multi-agente | **−50,6%** no projeto pesado rodando ao vivo no Antigravity (`gemini-4-neon-high`, `−49,0%` tool calls, `541/541` asserções) |
 
 Veja todas as tabelas detalhadas e séries históricas em [`benchmarks/engine.md`](benchmarks/engine.md).
 
@@ -192,7 +204,7 @@ Veja todas as tabelas detalhadas e séries históricas em [`benchmarks/engine.md
 Todo o repositório é verificável offline, sem rede e sem chaves de API:
 
 ```sh
-# 1. Suíte completa (109 testes: Engine, hooks, instalador, auditoria, proxy, CLI e segurança)
+# 1. Suíte completa (110 testes: Engine, hooks, instalador, auditoria, proxy, CLI e segurança)
 python3 -B -m unittest discover -s tests -v
 
 # 2. Integridade da SKILL.md (SHA-256) e recálculo de todas as médias publicadas
@@ -204,7 +216,7 @@ python3 -B scripts/package_engine.py
 
 Documentação técnica:
 - [`docs/engine.md`](docs/engine.md) — CLI unificada, formatos suportados, `--inspect`, `--audit` e `--stats`
-- [`docs/hooks.md`](docs/hooks.md) — Hooks multi-agente (Claude Code, Codex CLI, Gemini CLI, OpenCode), cadeias seguras e desinstalação
+- [`docs/hooks.md`](docs/hooks.md) — Hooks multi-agente (Antigravity, Claude Code, Codex CLI, Gemini CLI, OpenCode), cadeias seguras e desinstalação
 - [`docs/proxy.md`](docs/proxy.md) — Proxy local *cache-safe* para APIs Anthropic e OpenAI com streaming SSE
 - [`benchmarks/engine.md`](benchmarks/engine.md) — Metodologia completa e dados históricos
 
@@ -213,7 +225,7 @@ Documentação técnica:
 ## Limitações
 
 - **Comandos compostos complexos no hook (*fail-closed*):** o hook suporta comandos isolados e cadeias `&&`/`;` com leituras seguras sem dotfiles (`pwd`, `ls`, `head`, `tail`, `wc`, `cat`). Comandos com pipes (`|`), `||`, redirecionamentos (`>`, `<`), subshells (`$(...)`), aspas, globs ou variáveis passam intocados para preservar a semântica exata do shell.
-- **Amostras controladas (`n = 2` por célula):** os ensaios ao vivo medem 2 repetições por configuração em cenários reproduzíveis (`gpt-6.2-sol` e `gpt-5.6-luna`). Eles demonstram ganho consistente nesses cenários, mas o resultado varia conforme o repositório, modelo e provedor.
+- **Amostras controladas (`n = 2` por célula):** os ensaios ao vivo medem 2 repetições por configuração em cenários reproduzíveis (`gpt-6.2-sol`, `gemini-4-neon-high` e `gpt-5.6-luna`). Eles demonstram ganho consistente nesses cenários, mas o resultado varia conforme o repositório, modelo e provedor.
 - **Saída entregue ao término do comando:** o Engine captura o processo completo antes de compactar e devolver o código de saída (saídas acima de 16 MiB passam integrais). Para parsers que exigem TAP/JSON bruto, execute diretamente ou leia a captura via `--capture`.
 
 Encontrou um caso em que o PRUNE gera trabalho extra ou omite alguma evidência? [Abra uma issue](https://github.com/bieuzl/prune/issues/new) com um exemplo mínimo, o agente/modelo usado e o comando executado (remova credenciais e código privado antes de publicar).

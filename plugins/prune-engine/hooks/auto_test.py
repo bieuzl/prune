@@ -522,6 +522,27 @@ def rewrite_command(command):
 def replacement(event):
     if not isinstance(event, dict):
         return None
+    if not ENGINE.is_file():
+        return None
+    # Antigravity (agy) camelCase PreToolUse contract: toolCall.name == "run_command"
+    if event.get("hookEventName") == "PreToolUse":
+        tool_call = event.get("toolCall")
+        if not isinstance(tool_call, dict) or tool_call.get("name") != "run_command":
+            return None
+        args = tool_call.get("args")
+        if not isinstance(args, dict) or not isinstance(args.get("CommandLine"), str):
+            return None
+        if args.get("IsDaemon") is True:
+            return None
+        wrapped = rewrite_command(args["CommandLine"])
+        if not wrapped:
+            return None
+        return {
+            "decision": "allow",
+            "overwrite": {
+                "CommandLine": wrapped,
+            },
+        }
     event_name = event.get("hook_event_name")
     tool_name = event.get("tool_name")
     is_pre_tool_use = event_name == "PreToolUse" and tool_name == "Bash"
@@ -534,8 +555,6 @@ def replacement(event):
     if arguments.get("tty") is True or arguments.get("run_in_background") is True:
         return None
     if is_pre_tool_use and arguments.get("sandbox_permissions") not in (None, "use_default"):
-        return None
-    if not ENGINE.is_file():
         return None
     wrapped = rewrite_command(arguments["command"])
     if not wrapped:

@@ -55,6 +55,7 @@ class InstallerTests(unittest.TestCase):
             ("claude", Path(".claude/skills/prune/SKILL.md"), Path(".claude/settings.json")),
             ("gemini", Path(".gemini/skills/prune/SKILL.md"), Path(".gemini/settings.json")),
             ("opencode", Path(".agents/skills/prune/SKILL.md"), Path(".opencode/plugins/prune.js")),
+            ("antigravity", Path(".agents/skills/prune/SKILL.md"), Path(".agents/hooks.json")),
         )
         for agent, skill_rel, hook_rel in cases:
             with self.subTest(agent=agent), tempfile.TemporaryDirectory() as tmp:
@@ -99,13 +100,14 @@ class InstallerTests(unittest.TestCase):
                 Path(".claude/settings.json"),
                 Path(".gemini/settings.json"),
                 Path(".opencode/plugins/prune.js"),
+                Path(".agents/hooks.json"),
             ]
             for rel in expected_files:
                 self.assertTrue((project / rel).is_file(), f"Missing {rel}")
 
-            # .agents/skills/prune/SKILL.md must be installed only once (7 total, not 8)
+            # .agents/skills/prune/SKILL.md must be installed only once (8 total, not 10)
             installed_lines = [line for line in result.stdout.splitlines() if line.startswith("installed: ")]
-            self.assertEqual(len(installed_lines), 7)
+            self.assertEqual(len(installed_lines), 8)
             shared_lines = [line for line in installed_lines if line.endswith(".agents/skills/prune/SKILL.md")]
             self.assertEqual(len(shared_lines), 1)
 
@@ -113,7 +115,7 @@ class InstallerTests(unittest.TestCase):
             rerun = run_install(project, "--agent", "all")
             self.assertEqual(rerun.returncode, 0, rerun.stderr)
             unchanged_lines = [line for line in rerun.stdout.splitlines() if line.startswith("unchanged: ")]
-            self.assertEqual(len(unchanged_lines), 7)
+            self.assertEqual(len(unchanged_lines), 8)
 
     def test_skill_only_and_hook_only_and_mutual_exclusion(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -135,7 +137,7 @@ class InstallerTests(unittest.TestCase):
             project = Path(tmp)
             dry_install = run_install(project, "--agent", "all", "--dry-run")
             self.assertEqual(dry_install.returncode, 0, dry_install.stderr)
-            self.assertEqual(dry_install.stdout.count("would install:"), 7)
+            self.assertEqual(dry_install.stdout.count("would install:"), 8)
             self.assertEqual(list(project.iterdir()), [])
 
             # Real install
@@ -255,13 +257,14 @@ class InstallerTests(unittest.TestCase):
 
             uninstall = run_install(project, "--agent", "all", "--uninstall")
             self.assertEqual(uninstall.returncode, 0, uninstall.stderr)
-            self.assertEqual(uninstall.stdout.count("removed:"), 6)
+            self.assertEqual(uninstall.stdout.count("removed:"), 7)
             self.assertEqual(uninstall.stdout.count("skipped (customized):"), 1)
 
             # Unmodified PRUNE files & empty directories are gone
             self.assertFalse((project / ".codex").exists())
             self.assertFalse((project / ".claude").exists())
             self.assertFalse((project / ".opencode").exists())
+            self.assertFalse((project / ".agents/hooks.json").exists())
             self.assertFalse((project / ".agents/skills/prune").exists())
             self.assertFalse((project / ".gemini/skills").exists())
 

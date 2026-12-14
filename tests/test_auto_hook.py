@@ -476,8 +476,14 @@ class AutoHook(unittest.TestCase):
         self.assertIn('"tool.execute.before"', opencode_src)
         self.assertIn(json.dumps(str(HOOK)), opencode_src)
 
+        # Antigravity
+        agy_cfg = json.loads(sp.check_output([sys.executable, "-B", CONFIG, "--agent", "antigravity", "--print"], text=True))
+        agy_entry = agy_cfg["prune-auto"]["PreToolUse"][0]
+        self.assertEqual(agy_entry["matcher"], "run_command")
+        self.assertEqual(shlex.split(agy_entry["hooks"][0]["command"])[-1], str(HOOK))
+
         # --session-config rejected for non-codex agents
-        for agent in ("claude", "gemini", "opencode"):
+        for agent in ("claude", "gemini", "opencode", "antigravity"):
             with self.subTest(session_config_agent=agent):
                 bad = sp.run(
                     [sys.executable, "-B", CONFIG, "--agent", agent, "--session-config"],
@@ -492,6 +498,7 @@ class AutoHook(unittest.TestCase):
             ("claude", Path(".claude") / "settings.json", '{"hooks": {}}\n'),
             ("gemini", Path(".gemini") / "settings.json", '{"hooks": {}}\n'),
             ("opencode", Path(".opencode") / "plugins" / "prune.js", "export const Other = () => ({});\n"),
+            ("antigravity", Path(".agents") / "hooks.json", '{"other": {}}\n'),
         )
         for agent, rel_path, differing in cases:
             with self.subTest(agent=agent), tempfile.TemporaryDirectory() as tmp:
@@ -556,6 +563,62 @@ class AutoHook(unittest.TestCase):
             self.assertEqual(result["idempotent"], result["rewritten"])
             self.assertEqual(result["skipped"], "ls -la")
             self.assertEqual(result["otherTool"], "node test.cjs")
+
+    def test_antigravity_pre_tool_use_rewrite_and_guards(self):
+        event = {
+            "hookEventName": "PreToolUse",
+            "toolCall": {
+                "id": "call_1",
+                "name": "run_command",
+                "args": {"CommandLine": "git status --short"},
+            },
+        }
+        run = sp.run(
+            [sys.executable, "-B", HOOK],
+            input=json.dumps(event),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        reply = json.loads(run.stdout)
+        self.assertEqual(reply["decision"], "allow")
+        argv = shlex.split(reply["overwrite"]["CommandLine"])
+        self.assertEqual(argv[3:7], ["--format", "auto", "--keep-failure-log", "--"])
+        self.assertEqual(argv[7:], ["git", "status", "--short"])
+
+        # Daemon commands, non-run_command tools, and non-eligible commands stay untouched
+        skipped_events = [
+            {
+                "hookEventName": "PreToolUse",
+                "toolCall": {
+                    "name": "run_command",
+                    "args": {"CommandLine": "git status --short", "IsDaemon": True},
+                },
+            },
+            {
+                "hookEventName": "PreToolUse",
+                "toolCall": {
+                    "name": "read_file",
+                    "args": {"CommandLine": "git status --short"},
+                },
+            },
+            {
+                "hookEventName": "PreToolUse",
+                "toolCall": {
+                    "name": "run_command",
+                    "args": {"CommandLine": "echo hello"},
+                },
+            },
+        ]
+        for skipped in skipped_events:
+            res = sp.run(
+                [sys.executable, "-B", HOOK],
+                input=json.dumps(skipped),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(res.stdout, "")
 
 
 if __name__ == "__main__":

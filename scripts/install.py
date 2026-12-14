@@ -27,6 +27,7 @@ SKILL_TARGETS = {
     "claude": Path(".claude") / "skills" / "prune" / "SKILL.md",
     "gemini": Path(".gemini") / "skills" / "prune" / "SKILL.md",
     "opencode": Path(".agents") / "skills" / "prune" / "SKILL.md",
+    "antigravity": Path(".agents") / "skills" / "prune" / "SKILL.md",
 }
 
 O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)

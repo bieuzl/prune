@@ -1,4 +1,4 @@
-"""Configure automatic PRUNE compression hooks for Codex, Claude Code, Gemini CLI, or OpenCode."""
+"""Configure automatic PRUNE compression hooks for Codex, Claude Code, Gemini CLI, OpenCode, or Antigravity."""
 
 import argparse
 import json
@@ -10,12 +10,13 @@ import sys
 
 HOOK = Path(__file__).resolve().parents[1] / "plugins" / "prune-engine" / "hooks" / "auto_test.py"
 
-AGENTS = ("codex", "claude", "gemini", "opencode")
+AGENTS = ("codex", "claude", "gemini", "opencode", "antigravity")
 TARGETS = {
     "codex": Path(".codex") / "hooks.json",
     "claude": Path(".claude") / "settings.json",
     "gemini": Path(".gemini") / "settings.json",
     "opencode": Path(".opencode") / "plugins" / "prune.js",
+    "antigravity": Path(".agents") / "hooks.json",
 }
 
 
@@ -60,6 +61,19 @@ def specification(agent="codex"):
                         "name": "prune",
                         "type": "command",
                         "command": command,
+                    }],
+                }],
+            },
+        }
+    if agent == "antigravity":
+        return {
+            "prune-auto": {
+                "PreToolUse": [{
+                    "matcher": "run_command",
+                    "hooks": [{
+                        "type": "command",
+                        "command": command,
+                        "timeout": 10,
                     }],
                 }],
             },

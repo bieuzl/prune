@@ -10,6 +10,7 @@ Os hooks do PRUNE interceptam comandos compatíveis antes da execução no shell
 |---|---|---|---|
 | **Claude Code** (`claude`) | `.claude/skills/prune/SKILL.md` | `.claude/settings.json` | `PreToolUse` (`Bash`) |
 | **Codex CLI** (`codex`) | `.agents/skills/prune/SKILL.md` | `.codex/hooks.json` | `PreToolUse` (`^Bash$`) |
+| **Antigravity (`agy`)** (`antigravity`) | `.agents/skills/prune/SKILL.md` | `.agents/hooks.json` | `PreToolUse` (`run_command`) |
 | **Gemini CLI** (`gemini`) | `.gemini/skills/prune/SKILL.md` | `.gemini/settings.json` | `BeforeTool` (`run_shell_command`) |
 | **OpenCode** (`opencode`) | `.agents/skills/prune/SKILL.md` | `.opencode/plugins/prune.js` | `tool.execute.before` (`bash`) |
 
@@ -20,16 +21,17 @@ Os hooks do PRUNE interceptam comandos compatíveis antes da execução no shell
 
 ## Instalação rápida (`./scripts/install.sh` ou `prune init`)
 
-Baixe e extraia [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0/prune-engine.zip) (ou clone o repositório) e execute o instalador a partir da pasta extraída:
+Baixe e extraia [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.1/prune-engine.zip) (ou clone o repositório) e execute o instalador a partir da pasta extraída:
 
 ```sh
 # 1. Visualize exatamente o que será gravado (não altera o disco)
 ./scripts/install.sh /caminho/do/projeto --agent all --dry-run
 
-# 2. Instale skill + hook para todos os 4 agentes de uma vez
+# 2. Instale skill + hook para todos os 5 agentes de uma vez
 ./scripts/install.sh /caminho/do/projeto --agent all
 
 # 3. Ou instale apenas para o agente que você usa
+./scripts/install.sh /caminho/do/projeto --agent antigravity
 ./scripts/install.sh /caminho/do/projeto --agent claude
 ./scripts/install.sh /caminho/do/projeto --agent codex
 ./scripts/install.sh /caminho/do/projeto --agent gemini
@@ -42,7 +44,7 @@ Pela CLI unificada (a partir de um checkout ou ZIP extraído), `prune init /cami
 
 | Flag | Comportamento |
 |---|---|
-| `--agent <nome>` | `claude`, `codex` (padrão), `gemini`, `opencode` ou `all`. |
+| `--agent <nome>` | `antigravity`, `claude`, `codex` (padrão), `gemini`, `opencode` ou `all`. |
 | `--dry-run` | Mostra todas as ações planejadas e eventuais conflitos sem gravar ou remover nada. |
 | `--skill-only` | Instala ou remove apenas o arquivo `SKILL.md` do(s) agente(s). |
 | `--hook-only` | Instala ou remove apenas o arquivo de hook/plugin do(s) agente(s). |
@@ -55,10 +57,11 @@ Pela CLI unificada (a partir de um checkout ou ZIP extraído), `prune init /cami
 
 ## Merge manual e configuração por sessão (`configure_auto.py`)
 
-Se o seu projeto já possui `.claude/settings.json`, `.codex/hooks.json`, `.gemini/settings.json` ou `.opencode/plugins/prune.js` com conteúdo próprio, o instalador **aborta atomicamente sem modificar nenhum arquivo** e indica o comando para exibir o trecho de configuração:
+Se o seu projeto já possui `.agents/hooks.json`, `.claude/settings.json`, `.codex/hooks.json`, `.gemini/settings.json` ou `.opencode/plugins/prune.js` com conteúdo próprio, o instalador **aborta atomicamente sem modificar nenhum arquivo** e indica o comando para exibir o trecho de configuração:
 
 ```sh
 # Imprimir a configuração pronta para mesclar manualmente
+python3 -B scripts/configure_auto.py --agent antigravity --print
 python3 -B scripts/configure_auto.py --agent claude --print
 python3 -B scripts/configure_auto.py --agent codex --print
 python3 -B scripts/configure_auto.py --agent gemini --print
