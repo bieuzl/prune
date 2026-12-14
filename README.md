@@ -126,6 +126,15 @@ Para clientes OpenAI (`OPENAI_BASE_URL="http://127.0.0.1:8788/v1"`), use `--upst
 
 Todos os números abaixo vêm de arquivos JSONL públicos e verificáveis localmente via [`benchmarks/verify.py`](benchmarks/verify.py), medindo exclusivamente o PRUNE frente ao agente sem PRUNE e à saída bruta do terminal.
 
+### Projeto pesado multi-módulo (`benchmarks/ledger-heavy.jsonl`)
+
+Backend Node.js com 10 módulos interdependentes, 600 arquivos *staged*, `package-lock.json` modificado no `git diff`, 259 testes reais com 8 falhas distantes em 3 arquivos, 3 bugs cruzados e verificador independente com **541 asserções** nas duas ordens de execução (`gpt-6.2-sol`, esforço médio, 2 repetições/braço):
+
+| Configuração | Tokens totais/acerto | Economia vs Sem PRUNE | Sem cache + saída | Comandos | Saída (chars) | Tempo médio | Aprovação (541 asserts) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Sem PRUNE (controle) | 338.904,0 | — | 38.808,0 | 14,50 | 136.208 | 81,94s | 2/2 |
+| **PRUNE `v0.6.0` (566 tok + hook)** | **145.753,0** | **−57,0%** | **28.633,0 (−26,2%)** | **4,50 (−69,0%)** | **55.631 (−59,2%)** | **56,66s (−30,9%)** | **2/2** |
+
 ### Sessões completas ao vivo (`benchmarks/turn-master-sessions.jsonl`)
 
 Avaliação pareada em **4 cenários distintos** (`grande-clean`, `grande-staged`, `logs`, `node-spec`), com 2 repetições por célula (**24 sessões verificadas**, `gpt-5.6-luna`, esforço baixo):

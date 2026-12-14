@@ -84,12 +84,23 @@ def record_run(*, command, raw_bytes, out_bytes, shortened, status, env=None):
         if path is None:
             return
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        if nofollow == 0:
+            try:
+                if stat.S_ISLNK(os.lstat(path).st_mode):
+                    return
+            except FileNotFoundError:
+                pass
+        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | nofollow | getattr(os, "O_NONBLOCK", 0)
         fd = os.open(path, flags, 0o600)
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode):
                 return
+            try:
+                os.fchmod(fd, 0o600)
+            except (AttributeError, OSError):
+                pass
             entry = {
                 "ts": int(time.time()),
                 "tool": detect_tool(command),
@@ -126,7 +137,14 @@ def load_stats(env=None):
     totals = [0, 0, 0, 0]  # runs, compacted, raw_bytes, out_bytes
     per_tool = {}
     if path is not None:
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        if nofollow == 0:
+            try:
+                if stat.S_ISLNK(os.lstat(path).st_mode):
+                    raise OSError(errno.ELOOP, "refusing to follow symlink", str(path))
+            except FileNotFoundError:
+                pass
+        flags = os.O_RDONLY | nofollow | getattr(os, "O_NONBLOCK", 0)
         try:
             fd = os.open(path, flags)
         except FileNotFoundError:

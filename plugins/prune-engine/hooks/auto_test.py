@@ -70,7 +70,7 @@ RUFF_OUTPUT_FORMATS = frozenset({"full", "concise"})
 RUFF_SELECT_RULES = re.compile(r"[A-Za-z0-9]+(?:,[A-Za-z0-9]+)*")
 
 
-def _is_safe_rel_path(token, *, allow_dot=False, allow_trailing_slash=True):
+def _is_safe_rel_path(token, *, allow_dot=False, allow_trailing_slash=True, allow_dotfiles=True):
     if not token or token[0] in "-/~":
         return False
     if token == ".":
@@ -83,6 +83,8 @@ def _is_safe_rel_path(token, *, allow_dot=False, allow_trailing_slash=True):
     parts = body.split("/")
     for part in parts:
         if part in ("", ".", "..") or not PATH_SEG.fullmatch(part):
+            return False
+        if not allow_dotfiles and part.startswith("."):
             return False
     return True
 
@@ -394,7 +396,10 @@ def _match_head_tail(args):
     elif args and DASH_COUNT.fullmatch(args[0]):
         index = 1
     files = args[index:]
-    return bool(files) and all(_is_safe_rel_path(arg, allow_dot=False, allow_trailing_slash=False) for arg in files)
+    return bool(files) and all(
+        _is_safe_rel_path(arg, allow_dot=False, allow_trailing_slash=False, allow_dotfiles=False)
+        for arg in files
+    )
 
 
 def _match_companion(command):
@@ -407,7 +412,10 @@ def _match_companion(command):
     if head == "pwd":
         return argv if not args else None
     if head == "cat":
-        ok = bool(args) and all(_is_safe_rel_path(arg, allow_dot=False, allow_trailing_slash=False) for arg in args)
+        ok = bool(args) and all(
+            _is_safe_rel_path(arg, allow_dot=False, allow_trailing_slash=False, allow_dotfiles=False)
+            for arg in args
+        )
         return argv if ok else None
     if head in ("head", "tail"):
         return argv if _match_head_tail(args) else None
@@ -416,14 +424,20 @@ def _match_companion(command):
         while index < len(args) and args[index] in WC_FLAGS:
             index += 1
         files = args[index:]
-        ok = bool(files) and all(_is_safe_rel_path(arg, allow_dot=False, allow_trailing_slash=False) for arg in files)
+        ok = bool(files) and all(
+            _is_safe_rel_path(arg, allow_dot=False, allow_trailing_slash=False, allow_dotfiles=False)
+            for arg in files
+        )
         return argv if ok else None
     if head == "ls":
         index = 0
         while index < len(args) and args[index] in LS_FLAGS:
             index += 1
         paths = args[index:]
-        ok = all(_is_safe_rel_path(arg, allow_dot=True, allow_trailing_slash=True) for arg in paths)
+        ok = all(
+            _is_safe_rel_path(arg, allow_dot=True, allow_trailing_slash=True, allow_dotfiles=False)
+            for arg in paths
+        )
         return argv if ok else None
     return None
 

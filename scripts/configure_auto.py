@@ -2,8 +2,10 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shlex
+import stat
 import sys
 
 HOOK = Path(__file__).resolve().parents[1] / "plugins" / "prune-engine" / "hooks" / "auto_test.py"
@@ -130,11 +132,34 @@ def configure(project, agent="codex"):
             raise FileExistsError(f"{parent} is a symlink. Merge the definition from --print.")
     target.parent.mkdir(parents=True, exist_ok=True)
     contents = render(agent)
+    contents_bytes = contents.encode("utf-8")
     try:
-        with target.open("x", encoding="utf-8") as stream:
-            stream.write(contents)
+        with target.open("xb") as stream:
+            stream.write(contents_bytes)
     except FileExistsError:
-        if target.is_symlink() or not target.is_file() or target.read_text(encoding="utf-8") != contents:
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        if nofollow == 0:
+            try:
+                if stat.S_ISLNK(os.lstat(target).st_mode):
+                    raise FileExistsError(f"{target} already exists. Merge the definition from --print.")
+            except OSError as error:
+                raise FileExistsError(f"{target} already exists. Merge the definition from --print.") from error
+        flags = os.O_RDONLY | nofollow | getattr(os, "O_NONBLOCK", 0)
+        try:
+            fd = os.open(target, flags)
+        except OSError as error:
+            raise FileExistsError(f"{target} already exists. Merge the definition from --print.") from error
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size != len(contents_bytes):
+                raise FileExistsError(f"{target} already exists. Merge the definition from --print.")
+            with os.fdopen(fd, "rb") as stream:
+                fd = None
+                existing = stream.read(len(contents_bytes) + 1)
+        finally:
+            if fd is not None:
+                os.close(fd)
+        if existing != contents_bytes:
             raise FileExistsError(f"{target} already exists. Merge the definition from --print.")
     return target
 
@@ -159,6 +184,8 @@ def main():
     elif args.show:
         print(render(args.agent), end="")
     else:
+        if args.project.is_symlink():
+            parser.exit(1, f"Refusing symlink project directory: {args.project}\n")
         try:
             print(configure(args.project.resolve(strict=True), agent=args.agent))
         except OSError as error:

@@ -33,7 +33,7 @@ PYTEST_SECTION_END = re.compile(
     rb"^=+ (?:FAILURES|ERRORS|warnings summary|short test summary info|.+ in \d+(?:\.\d+)?s(?: \([^)\r\n]+\))?) =+$"
 )
 PYTEST_PASS = re.compile(
-    rb"^(?:\[gw\d+\][ \t]+\[\s*\d+%\][ \t]+PASSED[ \t]+\S+::.+|\S+::.+[ \t]+PASSED(?:[ \t]+\[\s*\d+%\])?)[ \t]*$"
+    rb"^(?:\[gw\d+\][ \t]+\[\s*\d+%\][ \t]+PASSED[ \t]+\S+::.+|(?:[^\s:]|:(?!:))+::[^\r\n]*[^ \t][ \t]+PASSED(?:[ \t]+\[\s*\d+%\])?)[ \t]*$"
 )
 
 JEST_VITEST_FOOTER = re.compile(
@@ -52,9 +52,9 @@ CARGO_PASS = re.compile(rb"^test .+ \.\.\. ok$")
 
 GO_RUN_MARKER = re.compile(rb"(?m)^=== RUN[ \t]+\S")
 GO_PASS_OR_OK = re.compile(rb"(?m)^(?:[ \t]*--- PASS:[ \t]+\S|ok\t\S)")
-GO_RUN_LINE = re.compile(rb"^=== RUN[ \t]+(?P<name>\S[^\r\n]*?)[ \t]*$")
+GO_RUN_LINE = re.compile(rb"^=== RUN[ \t]+(?P<name>\S(?:[^\r\n]*\S)?)[ \t]*$")
 GO_PASS_LINE = re.compile(
-    rb"^(?P<indent>[ \t]*)--- PASS:[ \t]+(?P<name>\S[^\r\n]*?)[ \t]+\([^)\r\n]+\)[ \t]*$"
+    rb"^(?P<indent>[ \t]*)--- PASS:[ \t]+(?P<name>\S(?:[^\r\n]*\S)?)[ \t]+\([^)\r\n]+\)[ \t]*$"
 )
 
 GIT_LONG_HEADER = re.compile(
@@ -113,7 +113,7 @@ VITE_ASSET_PLAIN = re.compile(
     rb"^[ \t]*(?:\.?/)?(?:dist|build|out)/\S+\.\w+[ \t]+\d+(?:\.\d+)?[ \t]*(?:kB|KB|MB|GB|KiB|MiB|B)[ \t]*$"
 )
 VITE_MARKER = re.compile(
-    rb"(?m)(?:building for \S+|\d+ modules transformed\.|built in \d+(?:\.\d+)?m?s)"
+    rb"(?m)(?:building for \S+|(?<![0-9])\d+ modules transformed\.|built in \d+(?:\.\d+)?m?s)"
 )
 WEBPACK_ASSET = re.compile(
     rb"^[ \t]*(?:asset[ \t]+)?\S+[ \t]+\d+(?:\.\d+)?[ \t]*(?:bytes|B|kB|KB|KiB|MB|MiB|GB|GiB)[ \t]+"
@@ -259,7 +259,7 @@ def compact_pytest(data):
             items.append((raw, None, None))
             continue
         key = None
-        if in_tests and PYTEST_PASS.match(clean) and not POTENTIAL_DIAGNOSTIC.search(clean):
+        if in_tests and b"PASSED" in clean and PYTEST_PASS.match(clean) and not POTENTIAL_DIAGNOSTIC.search(clean):
             key = b"pytest"
         items.append((raw, key, None))
     reduced = _collapse_item_runs(items, minimum=4)

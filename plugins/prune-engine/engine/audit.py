@@ -23,13 +23,15 @@ DUPLICATE_LINE_MIN_CHARS = 25
 VERBOSE_PARAGRAPH_WARN_CHARS = 450
 VERBOSE_PARAGRAPH_HIGH_CHARS = 900
 
-_HEADING_RE = re.compile(r"^ {0,3}(#{1,3})(?:[ \t]+(.*?))?[ \t]*#*$")
+_HEADING_RE = re.compile(r"^ {0,3}(#{1,3})(?:[ \t]+(.*))?$")
 _ANY_HEADING_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
 _FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _LIST_ITEM_RE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+")
 _BULLET_PREFIX_RE = re.compile(r"^[-*+][ \t]+")
 _TABLE_SEP_RE = re.compile(r"^\|?[\s:|-]+\|?$")
 _HR_RE = re.compile(r"^(?:[-*_]\s*){3,}$|^={3,}$")
+_ANSI_TEXT_RE = re.compile(r"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])")
+_CTRL_TEXT_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
 # Calibrated o200k_base-like piece splitter for offline fallback when tiktoken is unavailable.
 _FALLBACK_TOKEN_RE = re.compile(
@@ -223,7 +225,7 @@ def _split_sections(lines: list[str], frontmatter_end: int) -> list[dict[str, An
                 if current_heading is not None or any(item.strip() for item in current_lines):
                     raw_sections.append((label, current_start, current_lines))
             hashes = heading_match.group(1)
-            title = (heading_match.group(2) or "").strip()
+            title = (heading_match.group(2) or "").rstrip(" \t").rstrip("#").strip()
             current_heading = f"{hashes} {title}".strip()
             current_start = lineno
             current_lines = [line]
@@ -580,6 +582,12 @@ def _normalize_report(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _sanitize_terminal_text(text: str) -> str:
+    """Strip ANSI escape sequences and C0/C1 control characters while preserving clean UTF-8."""
+    cleaned = _ANSI_TEXT_RE.sub("", text) if "\x1b" in text else text
+    return _CTRL_TEXT_RE.sub("", cleaned)
+
+
 def format_audit_report(report: dict[str, Any]) -> str:
     """Format an audit report as a crisp, readable terminal summary."""
     agg = _normalize_report(report)
@@ -605,7 +613,8 @@ def format_audit_report(report: dict[str, Any]) -> str:
 
     out.append("")
     out.append("Files:")
-    name_width = max(len("File"), max(len(item["path"]) for item in files))
+    safe_paths = [_sanitize_terminal_text(str(item["path"])) for item in files]
+    name_width = max(len("File"), max(len(path) for path in safe_paths))
     tok_strs = [f"{prefix}{item['tokens']:,}" for item in files]
     line_strs = [f"{item['lines']:,}" for item in files]
     byte_strs = [f"{item['bytes']:,}" for item in files]
@@ -624,30 +633,31 @@ def format_audit_report(report: dict[str, Any]) -> str:
         f"  {'File':<{name_width}}  {'Tokens':>{w_tok}}  {'Lines':>{w_lin}}  "
         f"{'Bytes':>{w_byt}}  {'10 turns':>{w_10}}  {'30 turns':>{w_30}}  {'Findings':>{w_fnd}}"
     )
-    for item, t_s, l_s, b_s, t10_s, t30_s, f_s in zip(
-        files, tok_strs, line_strs, byte_strs, c10_strs, c30_strs, find_strs
+    for safe_path, t_s, l_s, b_s, t10_s, t30_s, f_s in zip(
+        safe_paths, tok_strs, line_strs, byte_strs, c10_strs, c30_strs, find_strs
     ):
         out.append(
-            f"  {item['path']:<{name_width}}  {t_s:>{w_tok}}  {l_s:>{w_lin}}  "
+            f"  {safe_path:<{name_width}}  {t_s:>{w_tok}}  {l_s:>{w_lin}}  "
             f"{b_s:>{w_byt}}  {t10_s:>{w_10}}  {t30_s:>{w_30}}  {f_s:>{w_fnd}}"
         )
 
-    for item in files:
+    for item, safe_path in zip(files, safe_paths):
         sections = item["sections"]
         findings = item["findings"]
         out.append("")
-        out.append(f"Top sections ({item['path']}):")
+        out.append(f"Top sections ({safe_path}):")
         if not sections:
             out.append("  (empty)")
         else:
             top_sections = sorted(
                 sections, key=lambda sec: (-sec["tokens"], sec["line_start"])
             )[:8]
-            sec_w = min(max(len(sec["heading"]) for sec in top_sections), 48)
+            safe_headings = [_sanitize_terminal_text(str(sec["heading"])) for sec in top_sections]
+            sec_w = min(max(len(heading) for heading in safe_headings), 48)
             sec_tok_strs = [f"{prefix}{sec['tokens']:,}" for sec in top_sections]
             sec_tok_w = max(len(s) for s in sec_tok_strs)
-            for sec, tok_s in zip(top_sections, sec_tok_strs):
-                label = sec["heading"]
+            for sec, heading, tok_s in zip(top_sections, safe_headings, sec_tok_strs):
+                label = heading
                 if len(label) > 48:
                     label = label[:45] + "..."
                 rng = f"L{sec['line_start']}-{sec['line_end']}"
@@ -657,16 +667,17 @@ def format_audit_report(report: dict[str, Any]) -> str:
                 )
 
         if findings:
-            out.append(f"Findings ({item['path']}):")
+            out.append(f"Findings ({safe_path}):")
             for finding in findings:
                 tag = "HIGH" if finding["severity"] == "high" else "WARN"
                 save = finding["est_savings_tokens"]
+                safe_detail = _sanitize_terminal_text(str(finding["detail"]))
                 out.append(
-                    f"  [{tag}] L{finding['line']} {finding['kind']}: {finding['detail']} "
+                    f"  [{tag}] L{finding['line']} {finding['kind']}: {safe_detail} "
                     f"(est. save {prefix}{save:,} tok/turn, {prefix}{save * 10:,}/10t)"
                 )
         else:
-            out.append(f"Findings ({item['path']}): none")
+            out.append(f"Findings ({safe_path}): none")
 
     return "\n".join(out) + "\n"
 

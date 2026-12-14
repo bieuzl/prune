@@ -22,6 +22,8 @@ PLUGIN_SKILL = ROOT / "plugins" / "prune-engine" / "skills" / "prune-engine" / "
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 import configure_auto
+import install as install_mod
+import package_engine
 
 
 def run_install(*args, cwd=None):
@@ -349,6 +351,43 @@ class InstallerTests(unittest.TestCase):
             )
             self.assertEqual(uninstall_res.returncode, 0, uninstall_res.stderr)
             self.assertEqual(list(project.iterdir()), [])
+
+    def test_security_configure_auto_refuses_symlink_project_and_package_rejects_bad_version(self):
+        # 1. configure_auto.py refuses symlinked project directory without writing
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real_proj = root / "real_proj"
+            real_proj.mkdir()
+            sym_proj = root / "sym_proj"
+            sym_proj.symlink_to(real_proj)
+
+            res = sp.run(
+                [sys.executable, "-B", str(SCRIPTS / "configure_auto.py"), str(sym_proj)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("symlink", res.stderr.lower())
+            self.assertEqual(list(real_proj.iterdir()), [])
+
+            # 2. install.py _read_regular_bytes refuses oversized file (>1 MiB) and FIFOs
+            oversized = root / "oversized.md"
+            with open(oversized, "wb") as fh:
+                fh.truncate(install_mod.MAX_MANAGED_BYTES + 1)
+            with self.assertRaises(install_mod.InstallError):
+                install_mod._read_regular_bytes(oversized)
+            if hasattr(os, "mkfifo"):
+                fifo = root / "pipe.md"
+                os.mkfifo(fifo)
+                with self.assertRaises(install_mod.InstallError):
+                    install_mod._read_regular_bytes(fifo)
+
+        # 3. package_engine.py rejects path traversal and invalid version strings
+        for bad_ver in ("../evil", "1.0.0/../../x", "1.0", "1.0.0;rm", ""):
+            with self.subTest(bad_ver=bad_ver), self.assertRaises(ValueError):
+                package_engine._validate_version(bad_ver)
+        self.assertEqual(package_engine._validate_version("1.2.3"), "1.2.3")
+        self.assertEqual(package_engine._validate_version("1.2.3-rc.1"), "1.2.3-rc.1")
 
 
 if __name__ == "__main__":

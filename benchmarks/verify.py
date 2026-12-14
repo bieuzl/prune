@@ -72,3 +72,30 @@ for arm in arms:
         f"{arm:12} 8/8  {tot:>9,.1f} tok ({delta:+5.1f}%)  "
         f"{unc:>8,.1f} uncached+out  {cmds:4.2f} cmds  {sec:5.2f}s"
     )
+
+# 3. Verify heavy multi-module stress benchmark (ledger-heavy.jsonl, 4 runs)
+heavy = [
+    json.loads(line)
+    for line in (root / "ledger-heavy.jsonl").read_text(encoding="utf-8").splitlines()
+    if line.strip()
+]
+heavy_arms = ("controle", "prune")
+heavy_keys = {(a, n) for a in heavy_arms for n in (1, 2)}
+if len(heavy) != len(heavy_keys) or {(r["arm"], r["repeat"]) for r in heavy} != heavy_keys:
+    raise ValueError("Missing, duplicated or unexpected session in ledger-heavy.jsonl")
+if not all(r.get("verified") is True for r in heavy):
+    raise ValueError("Expected 4/4 verified sessions in ledger-heavy.jsonl")
+
+print("\n=== Heavy multi-module benchmark (ledger-heavy.jsonl, 4 runs) ===")
+heavy_ctrl = mean(r["total_tokens"] for r in heavy if r["arm"] == "controle")
+for arm in heavy_arms:
+    group = [r for r in heavy if r["arm"] == arm]
+    tot = mean(r["total_tokens"] for r in group)
+    unc = mean(r["uncached_plus_output"] for r in group)
+    cmds = mean(r["commands"] for r in group)
+    sec = mean(r["seconds"] for r in group)
+    delta = (tot - heavy_ctrl) / heavy_ctrl * 100
+    print(
+        f"{arm:12} 2/2  {tot:>9,.1f} tok ({delta:+5.1f}%)  "
+        f"{unc:>8,.1f} uncached+out  {cmds:4.2f} cmds  {sec:5.2f}s"
+    )

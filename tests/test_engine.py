@@ -14,6 +14,10 @@ import unittest
 PLUGIN = Path(__file__).resolve().parents[1] / "plugins" / "prune-engine"
 sys.path.insert(0, str(PLUGIN))
 from engine.formats import (
+    GO_PASS_LINE,
+    GO_RUN_LINE,
+    PYTEST_PASS,
+    VITE_MARKER,
     compact_build_output,
     compact_cargo_test,
     compact_cr_progress,
@@ -1123,6 +1127,47 @@ class InspectAndStats(unittest.TestCase):
                 self.assertEqual(sym_reset.returncode, 126)
                 self.assertTrue(sym_stats.is_symlink())
                 self.assertEqual(victim.read_text(), "untouched\n")
+
+    def test_security_redos_linear_time_formats(self):
+        n = 8000
+        cases = (
+            ("PYTEST_PASS_colons", PYTEST_PASS.match, b"a::" * (n // 2) + b"!"),
+            ("PYTEST_PASS_spaces", PYTEST_PASS.match, b"a::" + b"a " * (n // 2) + b"!"),
+            ("GO_RUN_LINE", GO_RUN_LINE.match, b"=== RUN   " + b"a" + b" " * n + b"!"),
+            ("GO_PASS_LINE", GO_PASS_LINE.match, b"--- PASS: " + b"a " * (n // 2) + b"!"),
+            ("VITE_MARKER", VITE_MARKER.search, b"9" * n + b"!"),
+        )
+        for label, fn, payload in cases:
+            with self.subTest(case=label):
+                t0 = time.monotonic()
+                fn(payload)
+                elapsed = time.monotonic() - t0
+                self.assertLess(elapsed, 0.1, f"{label} took {elapsed:.3f}s (expected < 0.1s)")
+
+    def test_security_inspect_regex_length_cap_and_bounded_line_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "huge.log"
+            # Write a 1.5 MiB single line without newline followed by a second line
+            log.write_bytes(b"A" * (1536 * 1024) + b"\nsecond-line\n")
+
+            # Oversized regex (>512 chars) rejected cleanly with exit code 2
+            too_long = "a" * 513
+            res = subprocess.run(
+                CLI + ["--inspect", log, "--match", too_long, "--regex"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 2)
+            self.assertIn("512", res.stderr)
+
+            # Bounded line reader preserves exact line count and finds line 2 cleanly
+            found = subprocess.run(
+                CLI + ["--inspect", log, "--match", "second-line", "--context", "0"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(found.returncode, 0)
+            self.assertEqual(found.stdout.strip(), "2: second-line")
 
 
 if __name__ == "__main__":

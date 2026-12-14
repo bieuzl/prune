@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -416,6 +417,29 @@ class AuditSecurityTests(unittest.TestCase):
             os.mkfifo(fifo)
             with self.assertRaises(OSError):
                 audit_file(fifo)
+
+    def test_heading_regex_linear_time_redos_regression(self) -> None:
+        n = 8000
+        adversarial = "# " + (" " * n) + "#" + (" " * n) + "!"
+        t0 = time.monotonic()
+        match = audit._HEADING_RE.match(adversarial)
+        elapsed = time.monotonic() - t0
+        self.assertIsNotNone(match)
+        self.assertLess(elapsed, 0.1, f"_HEADING_RE took {elapsed:.3f}s (expected < 0.1s)")
+
+        # Trailing hashes & whitespace still stripped properly in _split_sections
+        report = audit_text("## Clean Title ##  \n\nBody text.\n", path="test.md")
+        self.assertEqual(report["sections"][0]["heading"], "## Clean Title")
+
+    def test_format_audit_report_strips_ansi_and_control_chars_preserves_utf8(self) -> None:
+        evil_path = "docs/\x1b[31mFAKE\x1b[0m\x07\x1b]0;pwn\x07AGENTS.md"
+        evil_md = "# \x1b[31mInjected\x1b[0m — 中文 🚀\x07\n\nKeep output concise.\n"
+        report = audit_text(evil_md, path=evil_path)
+        rendered = format_audit_report(report)
+        self.assertNotIn("\x1b", rendered)
+        self.assertNotIn("\x07", rendered)
+        self.assertIn("docs/FAKEAGENTS.md", rendered)
+        self.assertIn("# Injected — 中文 🚀", rendered)
 
 
 if __name__ == "__main__":

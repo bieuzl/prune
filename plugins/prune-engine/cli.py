@@ -13,6 +13,7 @@ _PLUGIN_DIR = Path(__file__).resolve().parent
 if str(_PLUGIN_DIR) not in sys.path:
     sys.path.insert(0, str(_PLUGIN_DIR))
 
+from engine.audit import audit_paths, format_audit_json, format_audit_report
 from engine.proxy import DEFAULT_HOST, DEFAULT_PORT
 import prune as prune_engine
 
@@ -46,8 +47,13 @@ def _locate_installer() -> Path | None:
     expected_cli = repo_root / "plugins" / "prune-engine" / "cli.py"
     if not expected_cli.is_file() or expected_cli.resolve() != here:
         return None
-    installer = repo_root / "scripts" / "install.py"
+    scripts_dir = repo_root / "scripts"
+    if scripts_dir.is_symlink() or not scripts_dir.is_dir():
+        return None
+    installer = scripts_dir / "install.py"
     if installer.is_symlink() or not installer.is_file():
+        return None
+    if not installer.resolve().is_relative_to(repo_root):
         return None
     return installer
 
@@ -76,7 +82,7 @@ def _run_installer(args: argparse.Namespace, *, uninstall: bool) -> int:
         sys.modules.pop(spec.name, None)
 
     project = Path.cwd() if args.project is None else args.project
-    argv = [str(project), "--agent", args.agent]
+    argv = ["--agent", args.agent]
     if args.skill_only:
         argv.append("--skill-only")
     elif args.hook_only:
@@ -85,6 +91,7 @@ def _run_installer(args: argparse.Namespace, *, uninstall: bool) -> int:
         argv.append("--dry-run")
     if uninstall:
         argv.append("--uninstall")
+    argv.extend(["--", str(project)])
     return int(module.main(argv))
 
 
@@ -118,11 +125,11 @@ def _cmd_run(args: argparse.Namespace, run_parser: argparse.ArgumentParser) -> i
 
     prune_argv = ["--format", fmt]
     if args.progress_prefix is not None:
-        prune_argv.extend(["--progress-prefix", args.progress_prefix])
+        prune_argv.append(f"--progress-prefix={args.progress_prefix}")
     if args.summarize_passes:
         prune_argv.append("--summarize-passes")
     if args.capture is not None:
-        prune_argv.extend(["--capture", str(args.capture)])
+        prune_argv.append(f"--capture={args.capture}")
     elif keep_failure_log:
         prune_argv.append("--keep-failure-log")
     prune_argv.extend(forwarded_cmd)
@@ -130,17 +137,17 @@ def _cmd_run(args: argparse.Namespace, run_parser: argparse.ArgumentParser) -> i
 
 
 def _cmd_inspect(args: argparse.Namespace) -> int:
-    prune_argv = ["--inspect", str(args.path)]
+    prune_argv = [f"--inspect={args.path}"]
     if args.match is not None:
-        prune_argv.extend(["--match", args.match])
+        prune_argv.append(f"--match={args.match}")
     if args.regex:
         prune_argv.append("--regex")
     if args.lines is not None:
-        prune_argv.extend(["--lines", args.lines])
+        prune_argv.append(f"--lines={args.lines}")
     if args.context is not None:
-        prune_argv.extend(["--context", str(args.context)])
+        prune_argv.append(f"--context={args.context}")
     if args.max_lines is not None:
-        prune_argv.extend(["--max-lines", str(args.max_lines)])
+        prune_argv.append(f"--max-lines={args.max_lines}")
     return prune_engine.main(prune_argv)
 
 
@@ -153,21 +160,27 @@ def _cmd_stats(args: argparse.Namespace) -> int:
 
 
 def _cmd_audit(args: argparse.Namespace) -> int:
-    prune_argv = ["--audit", *(str(path) for path in args.paths)]
-    if args.json:
-        prune_argv.append("--audit-json")
-    return prune_engine.main(prune_argv)
+    try:
+        report = audit_paths(args.paths)
+        if args.json:
+            sys.stdout.write(format_audit_json(report))
+        else:
+            sys.stdout.write(format_audit_report(report))
+        return 0
+    except FileNotFoundError as error:
+        print(f"prune: {error}", file=sys.stderr)
+        return 127
+    except (OSError, ValueError) as error:
+        print(f"prune: {error}", file=sys.stderr)
+        return 126
 
 
 def _cmd_proxy(args: argparse.Namespace) -> int:
     prune_argv = [
         "--proxy",
-        "--proxy-upstream",
-        args.upstream,
-        "--proxy-host",
-        args.host,
-        "--proxy-port",
-        str(args.port),
+        f"--proxy-upstream={args.upstream}",
+        f"--proxy-host={args.host}",
+        f"--proxy-port={args.port}",
     ]
     if args.save_captures:
         prune_argv.append("--proxy-save-captures")

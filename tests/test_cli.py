@@ -397,6 +397,46 @@ class UnifiedCliSubcommands(unittest.TestCase):
             self.assertEqual(aud.returncode, 0)
             self.assertIn("PRUNE context audit", aud.stdout)
 
+    def test_dash_prefixed_filenames_and_patterns_not_injected_as_flags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # 1. File literally named "--audit-json" audited via `cli.py audit -- --audit-json`
+            dash_md = root / "--audit-json"
+            dash_md.write_text("# Dash File\n\nConcise rule.\n", encoding="utf-8")
+            aud = subprocess.run(
+                CLI_PY + ["audit", "--", "--audit-json"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(aud.returncode, 0, aud.stderr)
+            self.assertIn("PRUNE context audit", aud.stdout)
+            self.assertIn("--audit-json", aud.stdout)
+            self.assertNotIn('"files": [', aud.stdout)
+
+            # 2. `--match=-v` passed to `cli.py inspect` treated as literal pattern, not a flag
+            log = root / "sample.log"
+            log.write_text("line one\nrunning pytest -v now\nline three\n", encoding="utf-8")
+            insp = subprocess.run(
+                CLI_PY + ["inspect", str(log), "--match=-v", "--context", "0"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(insp.returncode, 0, insp.stderr)
+            self.assertEqual(insp.stdout.strip(), "2: running pytest -v now")
+
+            # 3. Project dir starting with `-` handled cleanly via `--` in `_run_installer`
+            dash_proj = root / "-proj"
+            dash_proj.mkdir()
+            init_dry = subprocess.run(
+                CLI_PY + ["init", "--agent", "codex", "--dry-run", "--", "-proj"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(init_dry.returncode, 0, init_dry.stderr)
+            self.assertIn("would install:", init_dry.stdout)
+
 
 def _semver_to_pep440(version: str) -> str:
     match = re.fullmatch(r"(\d+\.\d+\.\d+)-(alpha|beta|rc)\.(\d+)", version)

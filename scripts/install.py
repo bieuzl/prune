@@ -30,6 +30,8 @@ SKILL_TARGETS = {
 }
 
 O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+O_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
+MAX_MANAGED_BYTES = 1024 * 1024
 
 
 class InstallError(OSError):
@@ -46,20 +48,28 @@ class TargetSpec:
 
 
 def _read_regular_bytes(path: Path) -> bytes:
-    """Read a regular file without following symlinks."""
+    """Read a regular file without following symlinks, blocking on FIFOs, or exceeding MAX_MANAGED_BYTES."""
     st = os.lstat(path)
     if stat.S_ISLNK(st.st_mode):
         raise InstallError(f"Refusing symlink path: {path}")
     if not stat.S_ISREG(st.st_mode):
         raise InstallError(f"Expected a regular file: {path}")
-    fd = os.open(path, os.O_RDONLY | O_NOFOLLOW)
+    fd = os.open(path, os.O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
     try:
+        fst = os.fstat(fd)
+        if not stat.S_ISREG(fst.st_mode):
+            raise InstallError(f"Expected a regular file: {path}")
+        if fst.st_size > MAX_MANAGED_BYTES:
+            raise InstallError(f"File exceeds {MAX_MANAGED_BYTES} byte limit: {path}")
         stream = os.fdopen(fd, "rb")
     except BaseException:
         os.close(fd)
         raise
     with stream:
-        return stream.read()
+        data = stream.read(MAX_MANAGED_BYTES + 1)
+    if len(data) > MAX_MANAGED_BYTES:
+        raise InstallError(f"File exceeds {MAX_MANAGED_BYTES} byte limit: {path}")
+    return data
 
 
 def _known_skill_contents() -> tuple[bytes, ...]:

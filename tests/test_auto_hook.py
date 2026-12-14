@@ -261,6 +261,16 @@ class AutoHook(unittest.TestCase):
             "ruff check --output-format json .",
             "ruff check ../src",
             "ruff check /tmp/a.py",
+            # Dotfile reads in companion commands must never be auto-approved
+            "cat .env && git status",
+            "cat ./.env && git status",
+            "cat config/.env && git status",
+            "cat .ssh/id_rsa && git status",
+            "head -n 5 .npmrc && node --test",
+            "tail -n 5 .env.local && git status",
+            "wc -l .env && git status",
+            "ls .git && git status",
+            "ls -la .env && pytest",
         )
         for command in rejected:
             with self.subTest(command=command):
@@ -308,6 +318,10 @@ class AutoHook(unittest.TestCase):
             (
                 "ls && pytest -q tests/",
                 f"ls && {prefix} pytest -q tests/",
+            ),
+            (
+                "ls . && git status",
+                f"ls . && {prefix} git status",
             ),
             (
                 "git diff -- integration/summary.cjs; git status --short -- integration/summary.cjs",

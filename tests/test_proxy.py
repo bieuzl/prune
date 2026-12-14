@@ -2,21 +2,28 @@
 
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import os
 from pathlib import Path
 import re
+import socket
 from stat import S_IMODE
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 PLUGIN = Path(__file__).resolve().parents[1] / "plugins" / "prune-engine"
 sys.path.insert(0, str(PLUGIN))
 
+from engine import proxy as proxy_mod
 from engine.proxy import (
     MAX_PROXY_BODY_BYTES,
+    _PayloadTooLarge,
+    _cleanup_stale_proxy_captures,
+    _read_chunked_body,
     compact_request_body,
     create_proxy_server,
 )
@@ -632,6 +639,269 @@ class ProxyTestCase(unittest.TestCase):
                 capture_path.unlink(missing_ok=True)
             capture_proxy.shutdown()
             capture_proxy.server_close()
+
+    def _raw_http(self, raw_bytes, *, host=None, port=None, half_close=False):
+        with socket.create_connection((host or self.proxy_host, port or self.proxy_port), timeout=5) as sock:
+            sock.sendall(raw_bytes)
+            if half_close:
+                sock.shutdown(socket.SHUT_WR)
+            chunks = []
+            while True:
+                data = sock.recv(65536)
+                if not data:
+                    break
+                chunks.append(data)
+        raw_resp = b"".join(chunks)
+        head, _, body = raw_resp.partition(b"\r\n\r\n")
+        status_line = head.split(b"\r\n", 1)[0].decode("latin-1")
+        status_code = int(status_line.split(" ", 2)[1])
+        return status_code, head.decode("latin-1"), body
+
+    def test_security_cl_te_and_duplicate_content_length_smuggling_rejected(self):
+        # CL + TE conflict
+        status, _, body = self._raw_http(
+            b"POST /v1/messages HTTP/1.1\r\n"
+            b"Host: localhost\r\n"
+            b"Transfer-Encoding: chunked\r\n"
+            b"Content-Length: 5\r\n"
+            b"\r\n"
+            b"0\r\n\r\n"
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body), {"error": "conflicting_body_framing"})
+
+        # Conflicting duplicate Content-Length headers
+        status, _, body = self._raw_http(
+            b"POST /v1/messages HTTP/1.1\r\n"
+            b"Host: localhost\r\n"
+            b"Content-Length: 5\r\n"
+            b"Content-Length: 10\r\n"
+            b"\r\n"
+            b"hello"
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body), {"error": "conflicting_content_length"})
+
+        # Conflicting comma-separated Content-Length
+        status, _, body = self._raw_http(
+            b"POST /v1/messages HTTP/1.1\r\n"
+            b"Host: localhost\r\n"
+            b"Content-Length: 5, 10\r\n"
+            b"\r\n"
+            b"hello"
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body), {"error": "conflicting_content_length"})
+
+        # Signed / non-digit Content-Length
+        for bad_cl in (b"+5", b"-1", b"abc"):
+            status, _, body = self._raw_http(
+                b"POST /v1/messages HTTP/1.1\r\n"
+                b"Host: localhost\r\n"
+                b"Content-Length: " + bad_cl + b"\r\n\r\n"
+            )
+            self.assertEqual(status, 400)
+            self.assertEqual(json.loads(body), {"error": "invalid_content_length"})
+
+        # Unsupported transfer coding
+        status, _, body = self._raw_http(
+            b"POST /v1/messages HTTP/1.1\r\n"
+            b"Host: localhost\r\n"
+            b"Transfer-Encoding: gzip, chunked\r\n\r\n"
+            b"0\r\n\r\n"
+        )
+        self.assertEqual(status, 501)
+        self.assertEqual(json.loads(body), {"error": "unsupported_transfer_encoding"})
+        self.assertEqual(len(self.upstream.state.requests), 0)
+
+    def test_security_chunked_body_limit_hex_and_trailer_bounds(self):
+        # Single chunk header declaring > MAX_PROXY_BODY_BYTES -> immediate 413 without buffering
+        oversized_hex = f"{MAX_PROXY_BODY_BYTES + 1:x}".encode("ascii")
+        status, _, body = self._raw_http(
+            b"POST /v1/messages HTTP/1.1\r\n"
+            b"Host: localhost\r\n"
+            b"Transfer-Encoding: chunked\r\n\r\n"
+            + oversized_hex
+            + b"\r\n"
+        )
+        self.assertEqual(status, 413)
+        self.assertEqual(json.loads(body), {"error": "payload_too_large"})
+
+        # Cumulative chunk overflow raises _PayloadTooLarge directly without reading past cap
+        stream = io.BytesIO(b"a\r\n0123456789\r\na\r\n0123456789\r\n0\r\n\r\n")
+        with self.assertRaises(_PayloadTooLarge):
+            _read_chunked_body(stream, 15)
+
+        # Malformed chunk hex / missing CR rejected with 400
+        for bad_chunk in (b"+5\r\nhello\r\n0\r\n\r\n", b"0x5\r\nhello\r\n0\r\n\r\n", b"5\nhello\r\n0\r\n\r\n", b"xyz\r\n"):
+            status, _, body = self._raw_http(
+                b"POST /v1/messages HTTP/1.1\r\n"
+                b"Host: localhost\r\n"
+                b"Transfer-Encoding: chunked\r\n\r\n"
+                + bad_chunk
+            )
+            self.assertEqual(status, 400)
+            self.assertEqual(json.loads(body), {"error": "invalid_chunked_body"})
+
+        # Excessive trailers (> 64) rejected with 400
+        trailers = b"".join(f"X-Trailer-{i}: val\r\n".encode("ascii") for i in range(70))
+        status, _, body = self._raw_http(
+            b"POST /v1/messages HTTP/1.1\r\n"
+            b"Host: localhost\r\n"
+            b"Transfer-Encoding: chunked\r\n\r\n"
+            b"0\r\n"
+            + trailers
+            + b"\r\n"
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body), {"error": "invalid_chunked_body"})
+        self.assertEqual(len(self.upstream.state.requests), 0)
+
+    def test_security_truncated_content_length_rejected_without_forwarding(self):
+        status, _, body = self._raw_http(
+            b"POST /v1/messages HTTP/1.1\r\n"
+            b"Host: localhost\r\n"
+            b"Content-Length: 50\r\n\r\n"
+            b"short-body",
+            half_close=True,
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body), {"error": "incomplete_body"})
+        self.assertEqual(len(self.upstream.state.requests), 0)
+
+    def test_security_deeply_nested_json_recursion_error_passthrough(self):
+        nested = b"[" * 2000 + b"]" * 2000
+        result = compact_request_body("/v1/messages", nested)
+        self.assertIs(result, nested)
+
+    def test_security_upstream_url_userinfo_query_fragment_and_base_path_traversal(self):
+        for bad_url in (
+            "http://user:pass@127.0.0.1:8080",
+            "http://user@127.0.0.1:8080",
+            "http://127.0.0.1:8080/api?key=secret",
+            "http://127.0.0.1:8080/api#frag",
+        ):
+            with self.subTest(bad_url=bad_url), self.assertRaises(ValueError):
+                create_proxy_server("127.0.0.1", 0, bad_url)
+
+        gw_proxy = create_proxy_server("127.0.0.1", 0, f"{self.upstream_url}/api/prefix")
+        t = threading.Thread(target=gw_proxy.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        t.start()
+        try:
+            g_host, g_port = gw_proxy.server_address
+            for bad_path in (b"/../admin", b"/v1/../../admin", b"/%2e%2e/admin", b"/v1/models\x01"):
+                status, _, body = self._raw_http(
+                    b"GET " + bad_path + b" HTTP/1.1\r\nHost: localhost\r\n\r\n",
+                    host=g_host,
+                    port=g_port,
+                )
+                self.assertEqual(status, 400)
+                self.assertEqual(json.loads(body), {"error": "invalid_request_target"})
+            self.assertEqual(len(self.upstream.state.requests), 0)
+        finally:
+            gw_proxy.shutdown()
+            gw_proxy.server_close()
+
+    def test_security_upstream_crlf_and_connection_content_length_framing(self):
+        # Raw TCP upstream emitting malformed reason with embedded CR, then header with NUL
+        payloads = [
+            b"HTTP/1.1 200 OK\rInjected: evil\r\nContent-Length: 2\r\n\r\nhi",
+            b"HTTP/1.1 200 OK\r\nX-Evil: a\x00b\r\nContent-Length: 2\r\n\r\nhi",
+        ]
+        for raw_upstream_resp in payloads:
+            srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            srv.bind(("127.0.0.1", 0))
+            srv.listen(2)
+            u_host, u_port = srv.getsockname()
+
+            def serve_once(sock=srv, resp_bytes=raw_upstream_resp):
+                try:
+                    conn, _ = sock.accept()
+                    with conn:
+                        conn.recv(4096)
+                        conn.sendall(resp_bytes)
+                except OSError:
+                    pass
+
+            ut = threading.Thread(target=serve_once, daemon=True)
+            ut.start()
+            p = create_proxy_server("127.0.0.1", 0, f"http://{u_host}:{u_port}")
+            pt = threading.Thread(target=p.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+            pt.start()
+            try:
+                p_host, p_port = p.server_address
+                status, _, body = self._request("GET", "/v1/models", host=p_host, port=p_port)
+                self.assertEqual(status, 502)
+                self.assertEqual(json.loads(body), {"error": "malformed_upstream_response"})
+            finally:
+                p.shutdown()
+                p.server_close()
+                srv.close()
+
+        # Upstream sends Connection: content-length -> proxy strips CL and safely uses chunked encoding
+        def respond_conn_cl(handler):
+            handler.close_connection = True
+            handler.send_response(200)
+            handler.send_header("Connection", "close, content-length")
+            handler.send_header("Content-Length", "5")
+            handler.send_header("Content-Type", "text/plain")
+            handler.end_headers()
+            handler.wfile.write(b"hello")
+
+        self.upstream.state.next_response = respond_conn_cl
+        status, headers, body = self._request("GET", "/v1/models")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"hello")
+        self.assertEqual(headers.get("transfer-encoding"), "chunked")
+        self.assertNotIn("content-length", headers)
+
+    def test_security_concurrency_cap_and_stale_proxy_capture_cleanup(self):
+        # Saturate semaphore to verify 503 proxy_busy
+        acquired = 0
+        while self.proxy._request_semaphore.acquire(blocking=False):
+            acquired += 1
+        try:
+            status, _, body = self._request("GET", "/health")
+            self.assertEqual(status, 503)
+            self.assertEqual(json.loads(body), {"error": "proxy_busy"})
+        finally:
+            for _ in range(acquired):
+                self.proxy._request_semaphore.release()
+
+        # Stale proxy capture cleanup removes >24h prune-proxy-*.log regular files only
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stale = root / "prune-proxy-old.log"
+            fresh = root / "prune-proxy-fresh.log"
+            other = root / "prune-other.log"
+            victim = root / "victim.txt"
+            link = root / "prune-proxy-link.log"
+            stale.write_bytes(b"old")
+            fresh.write_bytes(b"new")
+            other.write_bytes(b"other")
+            victim.write_bytes(b"keep")
+            old_ts = time.time() - 100_000
+            for p in (stale, other, victim):
+                os.utime(p, (old_ts, old_ts))
+            if hasattr(os, "symlink"):
+                os.symlink(victim, link)
+
+            prev_tmp = tempfile.tempdir
+            prev_last = proxy_mod._LAST_CAPTURE_CLEANUP
+            try:
+                tempfile.tempdir = tmp
+                proxy_mod._LAST_CAPTURE_CLEANUP = 0.0
+                _cleanup_stale_proxy_captures(max_age_seconds=86400)
+                self.assertFalse(stale.exists())
+                self.assertTrue(fresh.exists())
+                self.assertTrue(other.exists())
+                self.assertTrue(victim.exists())
+                if hasattr(os, "symlink"):
+                    self.assertTrue(link.is_symlink())
+            finally:
+                tempfile.tempdir = prev_tmp
+                proxy_mod._LAST_CAPTURE_CLEANUP = prev_last
 
 
 if __name__ == "__main__":

@@ -24,6 +24,8 @@ from engine.stats import format_stats, load_stats, record_run, reset_stats
 MAX_REDUCTION_BYTES = 16 * 1024 * 1024
 DEFAULT_INSPECT_CONTEXT = 3
 DEFAULT_INSPECT_MAX_LINES = 120
+MAX_INSPECT_REGEX_LEN = 512
+MAX_INSPECT_LINE_BYTES = 1024 * 1024
 
 
 @contextmanager
@@ -138,12 +140,31 @@ def _decode_line(raw):
     return _strip_eol(raw).decode("utf-8", errors="replace")
 
 
+def _iter_bounded_lines(stream, max_bytes=MAX_INSPECT_LINE_BYTES):
+    """Yield lines bounded to `max_bytes` so huge single-line files cannot OOM --inspect."""
+    while True:
+        raw = stream.readline(max_bytes)
+        if not raw:
+            break
+        if len(raw) == max_bytes and not raw.endswith(b"\n"):
+            while True:
+                extra = stream.readline(max_bytes)
+                if not extra or extra.endswith(b"\n"):
+                    break
+        yield raw
+
+
 def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=None, max_lines=None):
     """Stream and surgically query a saved log file without loading it into memory."""
     ctx = DEFAULT_INSPECT_CONTEXT if context is None else max(0, min(50, context))
     cap = DEFAULT_INSPECT_MAX_LINES if max_lines is None else max(1, min(1000, max_lines))
 
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    if nofollow == 0:
+        info = os.lstat(path)
+        if stat.S_ISLNK(info.st_mode):
+            raise OSError(errno.ELOOP, "refusing to follow symlink", str(path))
+    flags = os.O_RDONLY | nofollow | getattr(os, "O_NONBLOCK", 0)
     fd = os.open(path, flags)
     try:
         info = os.fstat(fd)
@@ -173,7 +194,7 @@ def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=N
             first_lines = []
             last_lines = deque(maxlen=20)
             total = 0
-            for lineno, raw in enumerate(stream, 1):
+            for lineno, raw in enumerate(_iter_bounded_lines(stream), 1):
                 total = lineno
                 if lineno <= 20:
                     first_lines.append((lineno, _decode_line(raw)))
@@ -208,7 +229,7 @@ def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=N
             after_remaining = 0
             matches = 0
             total = 0
-            for lineno, raw in enumerate(stream, 1):
+            for lineno, raw in enumerate(_iter_bounded_lines(stream), 1):
                 total = lineno
                 if line_range is not None:
                     start, end = line_range
@@ -237,7 +258,7 @@ def inspect_log(path, *, match=None, pattern_re=None, line_range=None, context=N
 
         start, end = line_range
         total = 0
-        for lineno, raw in enumerate(stream, 1):
+        for lineno, raw in enumerate(_iter_bounded_lines(stream), 1):
             total = lineno
             if lineno < start or (end is not None and lineno > end):
                 continue
@@ -367,6 +388,8 @@ def main(argv=None):
                 parser.error(f"invalid --lines value: {error}")
         pattern_re = None
         if options.regex:
+            if len(options.match) > MAX_INSPECT_REGEX_LEN:
+                parser.error(f"invalid --match regex: pattern exceeds {MAX_INSPECT_REGEX_LEN} characters")
             try:
                 pattern_re = re.compile(options.match, re.IGNORECASE)
             except re.error as error:

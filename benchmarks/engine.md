@@ -11,7 +11,18 @@ Todas as contagens de saída de terminal usam `o200k_base`. Para recalcular e au
 
 ---
 
-## 1. Release `v0.6.0`: 24 sessões ao vivo pareadas (`turn-master-sessions.jsonl`)
+## 1. Projeto pesado multi-módulo (`ledger-heavy.jsonl`)
+
+Avaliação em um backend multi-moeda realista (`10` módulos sob `src/`, `600` adaptadores legados *staged*, `package-lock.json` modificado no `git diff`, `259` testes reais com `8` falhas distantes em 3 arquivos e `3` bugs cruzados: alocação de centavos/desconto zero, vazamento de estado FX dependente de ordem e reconciliação divergente), verificado por suíte oculta de **541 asserções** nas duas ordens de execução (`gpt-6.2-sol`, esforço médio, `n=2` por braço):
+
+| Braço | Tokens totais/acerto | vs Sem PRUNE | Sem cache + saída | Comandos | Saída (chars) | Tempo médio | Aprovação |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Sem PRUNE (controle) | 338.904,0 | — | 38.808,0 | 14,50 | 136.208,0 | 81,94s | 2/2 |
+| **PRUNE `v0.6.0` (566 tok + hook)** | **145.753,0** | **−57,0%** | **28.633,0 (−26,2%)** | **4,50 (−69,0%)** | **55.631,0 (−59,2%)** | **56,66s (−30,9%)** | **2/2** |
+
+---
+
+## 1.1 Release `v0.6.0`: 24 sessões ao vivo pareadas (`turn-master-sessions.jsonl`)
 
 Vinte e quatro sessões completas ao vivo (`gpt-5.6-luna`, esforço baixo, 2 repetições por célula, **24/24 correções verificadas**) em quatro cenários (`grande-clean`, `grande-staged`, `logs`, `node-spec`):
 
