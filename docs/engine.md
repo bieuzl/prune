@@ -1,4 +1,4 @@
-# PRUNE Engine (`1.0.0-beta.3` · Release `v0.6.0-beta`)
+# PRUNE Engine (`1.0.0` · Release `v0.6.0`)
 
 O **PRUNE Engine** é um conjunto determinístico com **zero dependências externas** (Python 3.10+ stdlib puro) projetado para **qualquer agente de IA ou fluxo de terminal** — Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Windsurf, Cline, GitHub Copilot, Aider e clientes diretos de API.
 
@@ -21,7 +21,7 @@ python3 -m pip install --no-build-isolation --no-deps -e .
 prune version
 ```
 
-Se não quiser instalar nada no ambiente Python, execute `python3 -B plugins/prune-engine/cli.py <subcomando>` ou o ponto de entrada clássico `python3 -B plugins/prune-engine/prune.py ...` diretamente a partir do repositório ou do [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0-beta/prune-engine.zip) extraído.
+Se não quiser instalar nada no ambiente Python, execute `python3 -B plugins/prune-engine/cli.py <subcomando>` ou o ponto de entrada clássico `python3 -B plugins/prune-engine/prune.py ...` diretamente a partir do repositório ou do [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0/prune-engine.zip) extraído.
 
 ### 2. Instalar skill + hooks automáticos em um projeto
 
@@ -34,7 +34,7 @@ prune init /caminho/do/projeto --agent all
 Agentes com hook automático suportado: `claude`, `codex`, `gemini`, `opencode` ou `all` (e a `SKILL.md` pode ser usada em Cursor, Windsurf, Cline, Copilot, Aider ou qualquer prompt de sistema). No Codex CLI, também há suporte ao marketplace:
 
 ```sh
-codex plugin marketplace add bieuzl/prune --ref v0.6.0-beta
+codex plugin marketplace add bieuzl/prune --ref v0.6.0
 codex plugin add prune-engine@prune
 ```
 
@@ -53,7 +53,7 @@ Veja todas as opções de hooks e desinstalação em [hooks.md](hooks.md).
 | `prune stats [--json\|--reset]` | `prune.py --stats [--stats-json\|--stats-reset]` | Exibe ou limpa estatísticas locais offline (requer `PRUNE_STATS=1`). |
 | `prune init [projeto] --agent <agente>` | `./scripts/install.sh` | Instala skill + hook no projeto (requer checkout ou ZIP extraído). |
 | `prune uninstall [projeto] --agent <agente>` | `./scripts/install.sh --uninstall` | Remove arquivos gerenciados não modificados pelo usuário. |
-| `prune version` | — | Imprime a versão instalada do PRUNE Engine (`1.0.0-beta.3`). |
+| `prune version` | — | Imprime a versão instalada do PRUNE Engine (`1.0.0`). |
 
 ### Opções principais de `prune run` / `prune.py`
 
@@ -148,7 +148,7 @@ Na raiz do repositório:
 python3 -B -m unittest discover -s tests -v
 python3 -B benchmarks/verify.py
 python3 -B scripts/package_engine.py
-python3 -B tests/check_plugin.py --zip dist/prune-engine-v1.0.0-beta.3.zip
+python3 -B tests/check_plugin.py --zip dist/prune-engine-v1.0.0.zip
 ```
 
 [Guia dos hooks multi-agente](hooks.md) · [Guia do proxy cache-safe](proxy.md) · [Medições completas](../benchmarks/engine.md).

@@ -10,7 +10,7 @@ SKILL_SHA256 = "574baebb805b3d4fe7d80adf781289848ae53f38126f8458e1ced8448ef3e71a
 root = Path(__file__).resolve().parent
 skill = (root.parent / "SKILL.md").read_bytes()
 if hashlib.sha256(skill).hexdigest() != SKILL_SHA256:
-    raise ValueError("SKILL.md differs from the published v0.6.0-beta hash")
+    raise ValueError("SKILL.md differs from the published v0.6.0 hash")
 
 # 1. Verify historical 18 skill trials (v0.4 / v0.5)
 rows = [json.loads(line) for line in (root / "trials.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -30,7 +30,7 @@ for task in tasks:
         chars = mean(r["characters"] for r in group)
         print(f"{task:14} {version:8} {wins}/2  {cost:>10} tokens/fix  {chars:>9,.1f} chars/run")
 
-# 2. Verify 24 paired live sessions for v0.6.0-beta (turn-master-sessions.jsonl)
+# 2. Verify 24 paired live sessions for v0.6.0 (turn-master-sessions.jsonl)
 sessions = [
     json.loads(line)
     for line in (root / "turn-master-sessions.jsonl").read_text(encoding="utf-8").splitlines()

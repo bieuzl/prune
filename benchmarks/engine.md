@@ -1,8 +1,8 @@
-# Medições do PRUNE (`v0.6.0-beta` · Engine `1.0.0-beta.3`)
+# Medições do PRUNE (`v0.6.0` · Engine `1.0.0`)
 
 Este documento reúne os resultados públicos e reproduzíveis do **PRUNE** em quatro camadas de medição:
 
-1. **Sessões ao vivo pareadas (`turn-master-sessions.jsonl`)** — avaliação da release `v0.6.0-beta` (`SKILL.md` 566 tokens + hook `1.0.0-beta.3`) frente ao agente sem PRUNE e à `v0.5` em 4 cenários.
+1. **Sessões ao vivo pareadas (`turn-master-sessions.jsonl`)** — avaliação da release `v0.6.0` (`SKILL.md` 566 tokens + hook `1.0.0`) frente ao agente sem PRUNE e à `v0.5` em 4 cenários.
 2. **7 cenários reais de ferramentas de desenvolvimento (`engine-realworld.jsonl`)** — redução de tokens, preservação de evidências, código de saída e reescrita pelo hook automático.
 3. **Logs extensos e TAP (`engine.jsonl`)** — redução direta da saída bruta preservando diagnósticos e código de saída.
 4. **Séries históricas (`engine-auto.jsonl`, `engine-sessions.jsonl`, `trials.jsonl`)** — medições anteriores mantidas para rastreabilidade da evolução do projeto.
@@ -11,13 +11,13 @@ Todas as contagens de saída de terminal usam `o200k_base`. Para recalcular e au
 
 ---
 
-## 1. Release `v0.6.0-beta`: 24 sessões ao vivo pareadas (`turn-master-sessions.jsonl`)
+## 1. Release `v0.6.0`: 24 sessões ao vivo pareadas (`turn-master-sessions.jsonl`)
 
 Vinte e quatro sessões completas ao vivo (`gpt-5.6-luna`, esforço baixo, 2 repetições por célula, **24/24 correções verificadas**) em quatro cenários (`grande-clean`, `grande-staged`, `logs`, `node-spec`):
 
 - **`controle`**: sem skill e sem hook.
 - **`v05`**: skill `v0.5.0-beta` (304 tokens), sem hook.
-- **`turn-master` (PRUNE `v0.6.0-beta`)**: `SKILL.md` (566 tokens) + PRUNE Engine `1.0.0-beta.3` com hook automático.
+- **`turn-master` (PRUNE `v0.6.0`)**: `SKILL.md` (566 tokens) + PRUNE Engine `1.0.0` com hook automático.
 
 ### Média geral nos 4 cenários (8 sessões por braço)
 
@@ -25,7 +25,7 @@ Vinte e quatro sessões completas ao vivo (`gpt-5.6-luna`, esforço baixo, 2 rep
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Sem PRUNE (controle) | 152.339,0 | — | +18,2% | 27.827,0 | 4,75 | 41,11s | 71.409,8 | 8/8 |
 | PRUNE `v0.5` (304 tok) | 128.915,9 | −15,4% | — | 21.411,9 | 4,88 | 51,11s | 32.676,2 | 8/8 |
-| **PRUNE `v0.6.0-beta` (566 tok + hook)** | **111.742,4** | **−26,6%** | **−13,3%** | **21.374,4** | **3,88** | **32,19s** | **28.855,4** | **8/8** |
+| **PRUNE `v0.6.0` (566 tok + hook)** | **111.742,4** | **−26,6%** | **−13,3%** | **21.374,4** | **3,88** | **32,19s** | **28.855,4** | **8/8** |
 
 ### Detalhamento por cenário (2 sessões por braço)
 
@@ -33,16 +33,16 @@ Vinte e quatro sessões completas ao vivo (`gpt-5.6-luna`, esforço baixo, 2 rep
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | **`grande-clean`** | Sem PRUNE | 163.006,5 | — | 27.262,5 | 4,5 | 43,37s | 121.196,0 | 0 / 0 |
 | **`grande-clean`** | PRUNE `v0.5` | 147.415,0 | −9,6% | 27.991,0 | 5,0 | 52,59s | 27.359,0 | 0 / 0 |
-| **`grande-clean`** | **PRUNE `v0.6.0-beta`** | **105.801,0** | **−35,1%** | **16.137,0** | **4,0** | **41,02s** | **11.671,0** | 0 / 0 |
+| **`grande-clean`** | **PRUNE `v0.6.0`** | **105.801,0** | **−35,1%** | **16.137,0** | **4,0** | **41,02s** | **11.671,0** | 0 / 0 |
 | **`grande-staged`** | Sem PRUNE | 216.950,0 | — | 46.262,0 | 5,5 | 32,27s | 140.166,5 | 0 / 0 |
 | **`grande-staged`** | PRUNE `v0.5` | **128.755,0** | −40,7% | **17.779,0** | 4,5 | 42,86s | **38.281,5** | 0 / 0 |
-| **`grande-staged`** | **PRUNE `v0.6.0-beta`** | **135.016,0** | **−37,8%** | 29.672,0 | **3,0** | **24,57s** | 56.183,5 | 0 / 0 |
+| **`grande-staged`** | **PRUNE `v0.6.0`** | **135.016,0** | **−37,8%** | 29.672,0 | **3,0** | **24,57s** | 56.183,5 | 0 / 0 |
 | **`logs`** | Sem PRUNE | 107.178,0 | — | **13.546,0** | 4,5 | 29,68s | **1.731,0** | 0 / 0 |
 | **`logs`** | PRUNE `v0.5` | 114.992,5 | +7,3% | 17.840,5 | 5,5 | 67,64s | 42.501,0 | 0 / 0 |
-| **`logs`** | **PRUNE `v0.6.0-beta`** | **89.556,5** | **−16,4%** | 15.316,5 | **3,5** | **29,46s** | 42.289,0 | 0–1 / 0–1 |
+| **`logs`** | **PRUNE `v0.6.0`** | **89.556,5** | **−16,4%** | 15.316,5 | **3,5** | **29,46s** | 42.289,0 | 0–1 / 0–1 |
 | **`node-spec`** | Sem PRUNE | 122.221,5 | — | 24.237,5 | **4,5** | 59,12s | 22.545,5 | 0 / 0 |
 | **`node-spec`** | PRUNE `v0.5` | 124.501,0 | +1,9% | 22.037,0 | **4,5** | 41,37s | 22.563,5 | 0 / 0 |
-| **`node-spec`** | **PRUNE `v0.6.0-beta`** | **116.596,0** | **−4,6%** | 24.372,0 | 5,0 | **33,72s** | **5.278,0** | **3 / 2** |
+| **`node-spec`** | **PRUNE `v0.6.0`** | **116.596,0** | **−4,6%** | 24.372,0 | 5,0 | **33,72s** | **5.278,0** | **3 / 2** |
 
 ---
 
@@ -69,7 +69,7 @@ Em todos os 7 cenários, `exit_preserved` e `hook_rewritten` foram `true`. Nos 5
 
 Redução direta sobre a saída bruta em cenários sintéticos com Node.js ([`engine.jsonl`](engine.jsonl)), verificando diagnósticos, avisos, totais e estados como `SKIP` ou `TODO`:
 
-| Cenário | Sem filtro | PRUNE `beta-1` | PRUNE atual (`1.0.0-beta.3`) | Redução | Evidências |
+| Cenário | Sem filtro | PRUNE `beta-1` | PRUNE atual (`1.0.0`) | Redução | Evidências |
 |---|---:|---:|---:|---:|---:|
 | TAP com 122 testes | 6.224 | 1.003 | **1.003** | **−83,9%** | **10/10** |
 | 3.000 linhas de progresso | 20.020 | 44 | **44** | **−99,8%** | **3/3** |
@@ -91,9 +91,9 @@ Oito sessões independentes (`gpt-5.6-luna`, esforço baixo, 2 repetições por 
 | **Progresso ruidoso** | PRUNE hook (`auto`) | **108.345,0** | **16.505,0** | **564** | **−13,4%** |
 | **Média combinada** | Controle vs PRUNE | 161.281,3 → **106.373,8** | 32.609,3 → **13.477,8** | — | **−34,0%** |
 
-### 4.2 Sessões anteriores à `v0.6.0-beta` ([`engine-sessions.jsonl`](engine-sessions.jsonl))
+### 4.2 Sessões anteriores à `v0.6.0` ([`engine-sessions.jsonl`](engine-sessions.jsonl))
 
-Quatorze sessões (`gpt-5.6-luna`, esforço baixo, 2 repetições por configuração; 14/14 verificadas) anteriores ao orçamento de turnos da `SKILL.md` (`v0.6.0-beta`) e às cadeias seguras `&&`/`;` no hook:
+Quatorze sessões (`gpt-5.6-luna`, esforço baixo, 2 repetições por configuração; 14/14 verificadas) anteriores ao orçamento de turnos da `SKILL.md` (`v0.6.0`) e às cadeias seguras `&&`/`;` no hook:
 
 | Cenário | Braço | Tokens totais (média) | Sem cache + saída (média) | Saída do terminal (chars) | Reescritas / compactações |
 |---|---|---:|---:|---:|---:|
@@ -105,7 +105,7 @@ Quatorze sessões (`gpt-5.6-luna`, esforço baixo, 2 repetições por configura�
 | **`grande-staged`** (1.000 staged) | **Sem PRUNE** | **127.872,5** | **23.616,5** | **31.799** | 0 / 0 |
 | **`grande-staged`** (1.000 staged) | PRUNE anterior (`beta-2`) | 178.839,5 | 28.567,5 | 55.639 | 1 / 0 |
 
-Na série atual (`turn-master-sessions.jsonl`), o orçamento de turnos da `SKILL.md` (`v0.6.0-beta`) e o suporte a cadeias seguras `&&`/`;` no hook reverteram a perda de `grande-staged` (**−37,8% vs sem PRUNE**, com apenas `3,0` comandos e `24,57s`).
+Na série atual (`turn-master-sessions.jsonl`), o orçamento de turnos da `SKILL.md` (`v0.6.0`) e o suporte a cadeias seguras `&&`/`;` no hook reverteram a perda de `grande-staged` (**−37,8% vs sem PRUNE**, com apenas `3,0` comandos e `24,57s`).
 
 ---
 

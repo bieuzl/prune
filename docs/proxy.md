@@ -1,4 +1,4 @@
-# Proxy local *cache-safe* do PRUNE (`1.0.0-beta.3`)
+# Proxy local *cache-safe* do PRUNE (`1.0.0`)
 
 O proxy HTTP/SSE local do PRUNE (`plugins/prune-engine/engine/proxy.py`) intercepta requisições de API de LLMs em `localhost`, compacta **exclusivamente a saída de ferramenta mais recente** na fronteira do turno atual usando o mesmo motor determinístico `compact_auto` e encaminha respostas (inclusive streams SSE) diretamente do provedor.
 

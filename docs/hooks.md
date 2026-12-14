@@ -20,7 +20,7 @@ Os hooks do PRUNE interceptam comandos compatíveis antes da execução no shell
 
 ## Instalação rápida (`./scripts/install.sh` ou `prune init`)
 
-Baixe e extraia [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0-beta/prune-engine.zip) (ou clone o repositório) e execute o instalador a partir da pasta extraída:
+Baixe e extraia [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0/prune-engine.zip) (ou clone o repositório) e execute o instalador a partir da pasta extraída:
 
 ```sh
 # 1. Visualize exatamente o que será gravado (não altera o disco)

@@ -1,6 +1,6 @@
 {
   "name": "prune-engine",
-  "version": "1.0.0-beta.3",
+  "version": "1.0.0",
   "description": "Compacta saídas de testes, Git, builds e linters, audita arquivos de contexto e oferece proxy HTTP/SSE cache-safe para qualquer agente de IA.",
   "skills": "./skills/",
   "interface": {

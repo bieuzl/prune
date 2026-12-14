@@ -4,7 +4,7 @@
 
 **Menos contexto desperdiçado. Mais inteligência em qualquer agente de IA.**
 
-[![Release](https://img.shields.io/badge/Release-v0.6.0--beta-23654c)](https://github.com/bieuzl/prune/releases/tag/v0.6.0-beta)
+[![Release](https://img.shields.io/badge/Release-v0.6.0-23654c)](https://github.com/bieuzl/prune/releases/tag/v0.6.0)
 [![SKILL.md](https://img.shields.io/badge/SKILL.md-566_tokens-334155)](SKILL.md)
 [![Dependências](https://img.shields.io/badge/depend%C3%AAncias-0-23654c)](#4-formas-de-usar-com-qualquer-ia)
 [![Compatibilidade](https://img.shields.io/badge/IA-Claude_%C2%B7_Codex_%C2%B7_Gemini_%C2%B7_OpenCode_%C2%B7_Cursor_%C2%B7_API-0f766e)](#4-formas-de-usar-com-qualquer-ia)
@@ -14,7 +14,7 @@
 
 </div>
 
-O **PRUNE** (`v0.6.0-beta` · Engine `1.0.0-beta.3`) reduz o total de tokens gastos por sessão em **qualquer IA ou agente de programação** — **Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Windsurf, Cline, GitHub Copilot, Aider** ou qualquer cliente direto de **API Anthropic / OpenAI** — preservando diagnósticos byte a byte, totais e o código de saída real, com **zero dependências externas** (apenas Python 3.10+ stdlib).
+O **PRUNE** (`v0.6.0` · Engine `1.0.0`) reduz o total de tokens gastos por sessão em **qualquer IA ou agente de programação** — **Claude Code, Codex CLI, Gemini CLI, OpenCode, Cursor, Windsurf, Cline, GitHub Copilot, Aider** ou qualquer cliente direto de **API Anthropic / OpenAI** — preservando diagnósticos byte a byte, totais e o código de saída real, com **zero dependências externas** (apenas Python 3.10+ stdlib).
 
 Cada turno extra de shell reenvia todo o prefixo da conversa (~15k–30k tokens). O PRUNE ataca o desperdício nas duas frentes: **orçamento de turnos e anti-dump na `SKILL.md` (566 tokens)** e **compactação determinística *fail-closed*** via hooks, CLI unificada ou proxy HTTP local *cache-safe*.
 
@@ -40,7 +40,7 @@ Funciona em qualquer agente que leia instruções em Markdown:
 - **Gemini CLI:** `.gemini/skills/prune/SKILL.md`
 - **Cline, Aider ou qualquer chat/API:** cole o conteúdo de [`SKILL.md`](SKILL.md) nas regras do projeto ou no prompt de sistema
 
-Na raiz do projeto, instale a versão `v0.6.0-beta` sem sobrescrever arquivos existentes (ajuste `dir` para `.claude/skills/prune`, `.gemini/skills/prune` ou `.agents/skills/prune` conforme o agente):
+Na raiz do projeto, instale a versão `v0.6.0` sem sobrescrever arquivos existentes (ajuste `dir` para `.claude/skills/prune`, `.gemini/skills/prune` ou `.agents/skills/prune` conforme o agente):
 
 ```sh
 (
@@ -49,16 +49,16 @@ Na raiz do projeto, instale a versão `v0.6.0-beta` sem sobrescrever arquivos ex
   mkdir -p "$dir"
   tmp=$(mktemp "$dir/.download.XXXXXX")
   trap 'rm -f "$tmp"' EXIT
-  curl -fsSL https://raw.githubusercontent.com/bieuzl/prune/v0.6.0-beta/SKILL.md -o "$tmp"
+  curl -fsSL https://raw.githubusercontent.com/bieuzl/prune/v0.6.0/SKILL.md -o "$tmp"
   ln "$tmp" "$dir/SKILL.md"
 )
 ```
 
-Prefere baixar o pacote? [Baixe `prune-v0.6.0-beta.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0-beta/prune-v0.6.0-beta.zip) e extraia `SKILL.md` na pasta de skills do seu agente. Você pode [ler todas as instruções](SKILL.md) antes de instalar.
+Prefere baixar o pacote? [Baixe `prune-v0.6.0.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0/prune-v0.6.0.zip) e extraia `SKILL.md` na pasta de skills do seu agente. Você pode [ler todas as instruções](SKILL.md) antes de instalar.
 
 ### 2 · Hooks automáticos multi-agente
 
-Baixe e extraia [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0-beta/prune-engine.zip) (ou clone este repositório) e execute o instalador único apontando para o seu projeto:
+Baixe e extraia [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/download/v0.6.0/prune-engine.zip) (ou clone este repositório) e execute o instalador único apontando para o seu projeto:
 
 ```sh
 # Simule primeiro sem alterar arquivos
@@ -74,7 +74,7 @@ Baixe e extraia [`prune-engine.zip`](https://github.com/bieuzl/prune/releases/do
 ./scripts/install.sh /caminho/do/projeto --agent all --uninstall
 ```
 
-O hook intercepta comandos isolados e **cadeias seguras com `&&` ou `;`** (combinando testes/Git/linters com leituras seguras como `pwd`, `ls`, `head`, `tail`, `wc`, `cat`) em modo estritamente *fail-closed*. Também é possível instalar como plugin no Codex CLI via `codex plugin marketplace add bieuzl/prune --ref v0.6.0-beta && codex plugin add prune-engine@prune`. [Guia completo dos hooks multi-agente](docs/hooks.md).
+O hook intercepta comandos isolados e **cadeias seguras com `&&` ou `;`** (combinando testes/Git/linters com leituras seguras como `pwd`, `ls`, `head`, `tail`, `wc`, `cat`) em modo estritamente *fail-closed*. Também é possível instalar como plugin no Codex CLI via `codex plugin marketplace add bieuzl/prune --ref v0.6.0 && codex plugin add prune-engine@prune`. [Guia completo dos hooks multi-agente](docs/hooks.md).
 
 ### 3 · CLI unificada (`prune`)
 
@@ -134,11 +134,11 @@ Avaliação pareada em **4 cenários distintos** (`grande-clean`, `grande-staged
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Sem PRUNE (controle) | 152.339,0 | — | +18,2% | 27.827,0 | 4,75 | 41,11s | 8/8 |
 | PRUNE `v0.5` (`SKILL.md`, 304 tok) | 128.915,9 | −15,4% | — | 21.411,9 | 4,88 | 51,11s | 8/8 |
-| **PRUNE `v0.6.0-beta` (566 tok + hook)** | **111.742,4** | **−26,6%** | **−13,3%** | **21.374,4** | **3,88** | **32,19s** | **8/8** |
+| **PRUNE `v0.6.0` (566 tok + hook)** | **111.742,4** | **−26,6%** | **−13,3%** | **21.374,4** | **3,88** | **32,19s** | **8/8** |
 
 **Desempenho por cenário (média de tokens totais por sessão):**
 
-| Cenário | Sem PRUNE | PRUNE `v0.5` | **PRUNE `v0.6.0-beta`** | Economia vs Sem PRUNE |
+| Cenário | Sem PRUNE | PRUNE `v0.5` | **PRUNE `v0.6.0`** | Economia vs Sem PRUNE |
 |---|---:|---:|---:|---:|
 | **`grande-clean`** (1.000 módulos, Git limpo) | 163.006,5 | 147.415,0 | **105.801,0** | **−35,1%** |
 | **`grande-staged`** (1.000 módulos staged) | 216.950,0 | 128.755,0 | **135.016,0** | **−37,8%** |
@@ -175,7 +175,7 @@ Veja todas as séries detalhadas (incluindo hook automático em TAP de 402 teste
 
 ## Motor, auditoria e proxy
 
-O PRUNE Engine (`1.0.0-beta.3`) cobre 4 capacidades no mesmo pacote zero-dependências:
+O PRUNE Engine (`1.0.0`) cobre 4 capacidades no mesmo pacote zero-dependências:
 
 - **Compactação determinística *fail-closed* (`prune run` / `--format auto`):** reconhece **Node.js TAP**, **Node.js `spec`**, **`pytest`**, **`vitest`/`jest`**, **`cargo test`**, **`go test -v`**, **`git status`** (longo/short/porcelain), **`git diff`** (omite lockfiles e `.min.*`/`.map` preservando código-fonte), **logs `INFO`/`DEBUG`/`TRACE` intercalados**, **builds (`Vite`, `Webpack`, `Docker` BuildKit, barras `\r`)** e **linters (`tsc`, `eslint`, `ruff`)**. Acima de 16 MiB ou em formato desconhecido, encaminha a saída original intacta.
 - **Inspeção cirúrgica e logs privados `0600` (`prune inspect` / `--inspect`):** quando um comando falha e sua saída foi reduzida, o original fica em um arquivo temporário `0600` (limpeza automática após 24h) para consultas pontuais via `--match`, `--regex`, `--lines` e `--context`.
@@ -192,7 +192,7 @@ Nas 18 medições originais da skill isolada ([`benchmarks/trials.jsonl`](benchm
 | 3.000 linhas de saída dos testes | 82.650 | **65.943** | 74.500,5 |
 | Os mesmos 1.000 módulos, com o Git limpo | **64.474** | 97.798,5 | 97.838,5 |
 
-A evolução da skill em `v0.6.0-beta` resolveu a regressão histórica de `grande-clean`, caindo para **105.801,0 tokens (−35,1% vs sem PRUNE)** no conjunto pareado mais recente.
+A evolução da skill em `v0.6.0` resolveu a regressão histórica de `grande-clean`, caindo para **105.801,0 tokens (−35,1% vs sem PRUNE)** no conjunto pareado mais recente.
 
 **Experimentar na Mini Loja (funciona com qualquer agente de IA):**
 
@@ -217,7 +217,7 @@ python3 -B benchmarks/verify.py
 python3 -B scripts/package_engine.py
 
 # 4. Teste de ponta a ponta em perfil isolado (opcional, requer Codex CLI instalado)
-python3 -B tests/check_plugin.py --zip dist/prune-engine-v1.0.0-beta.3.zip
+python3 -B tests/check_plugin.py --zip dist/prune-engine-v1.0.0.zip
 ```
 
 Documentação detalhada:

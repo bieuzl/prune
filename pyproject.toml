@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prune-engine"
-version = "1.0.0b3"
+version = "1.0.0"
 description = "Zero-dependency CLI output compactor, log inspector, context-file auditor, and cache-safe LLM proxy."
 requires-python = ">=3.10"
 dependencies = []
